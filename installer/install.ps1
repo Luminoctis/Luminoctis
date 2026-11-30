@@ -22,8 +22,6 @@ $prefDefs = [ordered]@{
   'toolkit.legacyUserProfileCustomizations.stylesheets' = 'true'
   'zen.workspaces.separate-essentials'                  = 'false'
   'zen.view.use-single-toolbar'                         = 'false'
-  'zen.view.compact.enable-at-startup'                  = 'true'
-  'zen.view.compact.hide-toolbar'                       = 'true'
   'zen.view.compact.hide-tabbar'                        = 'false'
   'zen.view.sidebar-expanded'                           = 'true'
   'zen.view.show-newtab-button-top'                     = 'false'
@@ -31,6 +29,9 @@ $prefDefs = [ordered]@{
   'browser.urlbar.scotchBonnet.enableOverride'          = 'true'
   'browser.urlbar.unifiedSearchButton.always'           = 'true'
 }
+
+# только при первой установке: Compacting адресной строки (compact mode Zen) выключен; при обновлении выбор пользователя не трогаем
+$freshPrefs = @('zen.view.compact.hide-toolbar', 'zen.view.compact.enable-at-startup')
 
 function Fail($m, $code, $arg) {
   Write-Host "Ошибка: $m" -ForegroundColor Red
@@ -215,7 +216,7 @@ if ($Uninstall) {
   }
   $add = [ordered]@{}
   foreach ($p in $state.prefsBefore.PSObject.Properties) { if ($null -ne $p.Value) { $add[$p.Name] = $p.Value } }
-  Set-Prefs $prefsFile @($prefDefs.Keys) $add
+  Set-Prefs $prefsFile (@($prefDefs.Keys) + $freshPrefs) $add
   foreach ($c in $cacheDirs) { Remove-Item $c -Recurse -Force -ErrorAction SilentlyContinue }
   Remove-Item $stateFile -Force
   Write-Host 'Luminoctis удалён. Настройки мода (luminoctis.*) и резервные копии (luminoctis-backup) оставлены.'
@@ -285,6 +286,7 @@ $cur = if (Test-Path $prefsFile) { [IO.File]::ReadAllLines($prefsFile, $utf8) } 
 # при повторной установке ставим только такие новые настройки; выбор пользователя в старых не трогаем
 $newPrefs = [ordered]@{}
 foreach ($k in $prefDefs.Keys) { if (-not $prefsBefore.Contains($k)) { $prefsBefore[$k] = Get-PrefRaw $cur $k; $newPrefs[$k] = $prefDefs[$k] } }
+if (-not $state) { foreach ($k in $freshPrefs) { $prefsBefore[$k] = Get-PrefRaw $cur $k; $newPrefs[$k] = 'false' } }
 [IO.File]::WriteAllText((Join-Path $bk 'prefs-before.json'), ($prefsBefore | ConvertTo-Json), $utf8)
 
 # --- 6. Профильная часть ---
@@ -296,6 +298,8 @@ Copy-Item (Join-Path $root 'vendor\fx-autoconfig\utils') $chrome -Recurse -Force
 $js = Join-Path $chrome 'JS'
 New-Item -ItemType Directory -Force $js | Out-Null
 if ($state) { foreach ($f in @($state.jsFiles | Where-Object { $_ })) { Remove-Item (Join-Path $js $f) -Force -ErrorAction SilentlyContinue } }
+# файлы, убранные из мода (на случай, если их нет в записи прошлой установки)
+foreach ($f in 'lumi-debug.uc.js', 'lumi-debug.sys.mjs') { Remove-Item (Join-Path $js $f) -Force -ErrorAction SilentlyContinue }
 $jsSrc = Join-Path $root 'js'
 $jsFiles = @(Get-ChildItem $jsSrc -File -Recurse | ForEach-Object { $_.FullName.Substring($jsSrc.Length + 1) })
 foreach ($f in $jsFiles) {

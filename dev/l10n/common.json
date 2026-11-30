@@ -1,15 +1,4 @@
 {
-  "Готово": {
-    "en": "Done",
-    "zh": "完成",
-    "es": "Listo",
-    "ar": "تم",
-    "pt": "Concluído",
-    "id": "Selesai",
-    "fr": "Terminé",
-    "ja": "完了",
-    "de": "Fertig"
-  },
   "Отмена": {
     "en": "Cancel",
     "zh": "取消",

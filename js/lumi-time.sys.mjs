@@ -10,15 +10,29 @@
 // Записи журнала — тот же формат, что у плагина (kind Focus/Break/Long break, Countdown/Stopwatch, Completed/Stopped); подписи — в интерфейсе.
 import { setTimeout, clearTimeout } from "resource://gre/modules/Timer.sys.mjs";
 
-import { pageUrl } from "./lumi-paths.sys.mjs";
+import { pageUrl, isLittleWindow } from "./lumi-paths.sys.mjs";
+// последнее окно браузера, но не Little Zen (он закроется — звук и щелчок по уведомлению пропали бы); Zen его в BrowserWindowTracker не считает
+const mainWindow = () => { const w = Services.wm.getMostRecentWindow("navigator:browser"); return isLittleWindow(w) ? ChromeUtils.importESModule("resource:///modules/BrowserWindowTracker.sys.mjs").BrowserWindowTracker.getTopWindow({ allowPopups: true }) : w; };
 const { t, locale } = ChromeUtils.importESModule(new URL("lumi-i18n.sys.mjs", import.meta.url).href);
-import { shiftDate, emptyDaily, normDaily, applyMark, dailyStats, moveTask, setTaskIcon } from "./lumi-time-daily.sys.mjs"; // ежедневные задачи: чистая логика отдельно (проверка в node)
-export { shiftDate, dailyStats, cycleMark, toggleMark } from "./lumi-time-daily.sys.mjs";
+import { shiftDate, emptyDaily, normDaily, applyMark, dailyStats, moveTask, setTaskIcon, addPreset, renamePreset, removePreset, movePreset, setPick, setTaskDays } from "./lumi-time-daily.sys.mjs"; // ежедневные задачи: чистая логика отдельно (проверка в node)
+export { shiftDate, dailyStats, cycleMark, toggleMark, dayOf, taskOnDay, wasOnDay } from "./lumi-time-daily.sys.mjs";
 const STORE_URL = pageUrl("home/store.js");
 export const SOUND_PRESETS = ["1", "2", "3", "4", "5"]; // сигналы sounds/lumitime/<ключ>.ogg (Freesound, лицензии — sounds/LICENSE.txt)
 const store = () => ChromeUtils.importESModule(STORE_URL);
 const FILES = { settings: "time/settings.json", state: "time/state.json", journal: "time/journal.json", daily: "time/daily.json" };
 export const dayFile = date => `time/days/${date}.json`;
+// файл дня: один комментарий {version:1, date, comment}. Старый формат ({tasks:[{text,done}], comments:[{text,at}]}) склеивается в один текст без потерь:
+// сначала разовые задачи («- [x] текст»), потом комментарии по времени; на диск новый вид попадает при первом сохранении дня
+export function dayComment(v) {
+  if (!v || typeof v != "object") return "";
+  if (typeof v.comment == "string") return v.comment;
+  const lines = [...(Array.isArray(v.tasks) ? v.tasks : []).filter(x => x && typeof x.text == "string").map(x => `- [${x.done ? "x" : " "}] ${x.text}`),
+    ...(Array.isArray(v.comments) ? [...v.comments].sort((a, b) => (a?.at ?? 0) - (b?.at ?? 0)) : []).map(c => c?.text).filter(x => typeof x == "string" && x)];
+  return lines.join("\n");
+}
+export const dayDoc = (date, comment) => ({ version: 1, date, comment: String(comment) });
+// страницы дают знать друг другу (мини-окно ↔ большой LumiTime), что комментарий дня изменился
+export const daySaved = () => bump("day");
 const MIN = 60000;
 const STATE_VERSION = 3;
 const uuid = () => Services.uuid.generateUUID().toString().slice(1, -1);
@@ -341,11 +355,11 @@ function calendar(period, at) {
 }
 export function buildStatistics(records, period, at = new Date(now())) {
   const range = calendar(period, at);
-  const buckets = range.buckets.map(b => ({ ...b, focusMs: 0, breakMs: 0, topics: {} }));
+  const buckets = range.buckets.map(b => ({ ...b, focusMs: 0, breakMs: 0, pauseMs: 0, topics: {} }));
   const byKey = new Map(buckets.map(b => [b.key, b]));
   const unique = new Map(records.map(r => [r.id, r]));
   const topics = new Map(), focusDays = new Set(), sessions = new Set();
-  let focusMs = 0, breakMs = 0;
+  let focusMs = 0, breakMs = 0, pauseMs = 0, liveMs = 0;
   for (const r of unique.values()) {
     const byDate = new Map();
     addByDate(byDate, countedIntervals(r), r.timezoneOffset);
@@ -356,28 +370,47 @@ export function buildStatistics(records, period, at = new Date(now())) {
       if (!b) continue;
       if (r.kind == "Focus") {
         b.focusMs += ms; focusMs += ms; focusDays.add(date);
+        if (r.live) liveMs += ms;
         const tp = r.topic.trim() || "Фокус"; // l10n-skip
         topics.set(tp, (topics.get(tp) ?? 0) + ms); b.topics[tp] = (b.topics[tp] ?? 0) + ms;
         counts = true;
       } else { b.breakMs += ms; breakMs += ms; }
     }
-    if (r.kind == "Focus" && counts) sessions.add(r.id);
+    // паузы любых записей (фокус и перерыв) — отдельная величина; живой цикл на паузе тоже
+    const paused = new Map();
+    addByDate(paused, r.pauses, r.timezoneOffset);
+    for (const [date, ms] of paused) {
+      if (date < range.startDate || date >= range.endDate || ms <= 0) continue;
+      const b = byKey.get(period == "year" ? date.slice(0, 7) : date);
+      if (b) { b.pauseMs += ms; pauseMs += ms; }
+    }
+    // идущий фокус даёт минуты, но не «сессию» и не среднюю (иначе средняя прыгала бы от короткого начала)
+    if (r.kind == "Focus" && counts && !r.live) sessions.add(r.id);
   }
-  return { title: range.title, startDate: range.startDate, endDate: range.endDate, buckets, focusMs, breakMs,
-    focusSessions: sessions.size, averageFocusMs: sessions.size ? focusMs / sessions.size : 0, focusDays: focusDays.size,
+  return { title: range.title, startDate: range.startDate, endDate: range.endDate, buckets, focusMs, breakMs, pauseMs,
+    focusSessions: sessions.size, averageFocusMs: sessions.size ? (focusMs - liveMs) / sessions.size : 0, focusDays: focusDays.size,
     topics: [...topics].sort(byTime) };
 }
-// журнал по дням, новые сверху: строки (тип, режим, тема, длительность, пауза, итог) и фокус за день
+// идущий цикл как временная запись для итогов (в журнал не пишется, id "lumi-live"); null — цикла нет или в зачёт ещё нет времени
+export function liveRecord() {
+  const s = data.state;
+  if (!data.loaded || s.phase == "idle") return null;
+  const r = { ...finish(s, now(), "Stopped", "lumi-live", new Date(s.startedAt).getTimezoneOffset()), live: true };
+  return countedRecordMs(r) > 0 ? r : null;
+}
+export function recordsWithLive() { const r = liveRecord(); return r ? [...data.records, r] : data.records; }
+// журнал по дням, новые сверху (и записи внутри дня — новые сверху): строки (тип, режим, тема, длительность, пауза, итог) и итоги дня
 export function journalDays(records = data.records) {
   const days = new Map();
-  for (const r of [...records].sort((a, b) => a.startedAt - b.startedAt || a.id.localeCompare(b.id))) {
+  for (const r of [...records].sort((a, b) => b.startedAt - a.startedAt || b.id.localeCompare(a.id))) {
     const active = new Map(), paused = new Map();
     addByDate(active, countedIntervals(r), r.timezoneOffset);
     addByDate(paused, r.pauses, r.timezoneOffset);
     for (const date of new Set([...active.keys(), ...paused.keys()])) {
-      const day = days.get(date) ?? { date, rows: [], focusMs: 0, breakMs: 0 };
+      const day = days.get(date) ?? { date, rows: [], focusMs: 0, breakMs: 0, pauseMs: 0 };
       const ms = active.get(date) ?? 0;
       day.rows.push({ record: r, ms, pausedMs: paused.get(date) ?? 0 });
+      day.pauseMs += paused.get(date) ?? 0;
       if (r.kind == "Focus") day.focusMs += ms; else day.breakMs += ms;
       days.set(date, day);
     }
@@ -620,6 +653,35 @@ export function endStreak() {
   data.resets.push({ version: 1, id: uuid(), at: now() });
   flush(); bump();
 }
+// синхронизация (js/lumi-sync.sys.mjs): влить чужие записи журнала, сбросы серии, настройки и «Каждый день» в память и файлы; интерфейс пересчитывается сам (bump).
+// Идущий цикл (data.state, state.json) не трогается. Нечитаемый журнал/«Каждый день» не перезаписываются.
+export async function applySync({ upsert = [], remove = [], resets = [], settings = null, daily = null } = {}) {
+  await init();
+  if (!data.journalError) {
+    const gone = new Set(remove), have = new Set(data.resets.map(e => e.id)), before = data.records.length + data.resets.length;
+    let changed = false;
+    for (const r of upsert) if (isRecord(r)) { putRecord(r); changed = true; }
+    if (gone.size) { data.records = data.records.filter(r => !gone.has(r.id)); for (const id of gone) dirty.delete(id); changed = true; }
+    for (const e of resets) if (e && typeof e.id == "string" && Number.isFinite(e.at) && !have.has(e.id)) { data.resets.push(e); have.add(e.id); changed = true; }
+    if (changed || data.records.length + data.resets.length != before) { flush(); bump("journal"); }
+  }
+  if (settings) await saveSettings(settings);
+  if (daily) dailySet(normDaily(daily));
+  await whenSaved();
+}
+// порядок списка настроек (pairs, presets, topics, цели): элемент from → место to. Пары ссылаются по номеру (presets[].pairIndex, выбор в панели) — номера переезжают вместе с парой
+export async function reorderSetting(key, from, to) {
+  const n = structuredClone(data.settings), arr = n[key];
+  if (!Array.isArray(arr) || !arr[from] || !Number.isInteger(to) || to < 0 || to >= arr.length || from == to) return false;
+  arr.splice(to, 0, ...arr.splice(from, 1));
+  if (key == "pairs") {
+    const map = i => (i == from ? to : from < to ? (i > from && i <= to ? i - 1 : i) : i >= to && i < from ? i + 1 : i);
+    n.presets = n.presets.map(p => ({ ...p, pairIndex: map(p.pairIndex) }));
+    data.selection = { ...data.selection, pairIndex: map(data.selection.pairIndex) };
+  }
+  await saveSettings(n);
+  return true;
+}
 export async function saveSettings(next) {
   data.settings = loadSettings(next);
   data.selection = initialSelection(data.selection);
@@ -671,6 +733,13 @@ export function dailyMark(id, date, value) {
   const next = applyMark(data.daily, id, date, value, dailyToday());
   return !!next && dailySet(next);
 }
+// дни (пресеты дня): список, выбор на дату, к каким дням относится задача (ids = null — ко всем); логика — lumi-time-daily.sys.mjs
+export const dayAdd = name => { const next = addPreset(data.daily, uuid(), name); return !!next && dailySet(next); };
+export const dayRename = (id, name) => { const next = renamePreset(data.daily, id, name); return !!next && dailySet(next); };
+export const dayRemove = id => { const next = removePreset(data.daily, id); return !!next && dailySet(next); };
+export const dayReorder = (id, index) => { const next = movePreset(data.daily, id, index); return !!next && dailySet(next); };
+export const dayPick = (date, id) => { const next = setPick(data.daily, date, id); return !!next && dailySet(next); };
+export const dailyTaskDays = (id, ids) => { const next = setTaskDays(data.daily, id, ids); return !!next && dailySet(next); };
 export const dailyStatsOf = (id, today = dailyToday()) => dailyStats(data.daily, id, today);
 
 // ---------- сводки ----------
@@ -728,7 +797,7 @@ export function goalRows(period) {
 // ---------- звук и уведомления ----------
 let audio = null; // { win, ctx } — AudioContext живёт в окне браузера (у модуля своего нет)
 function context() {
-  const win = Services.wm.getMostRecentWindow("navigator:browser");
+  const win = mainWindow();
   if (!win) return null;
   if (!audio || audio.win != win || audio.win.closed || audio.ctx.state == "closed") audio = { win, ctx: new win.AudioContext() };
   return audio;
@@ -765,12 +834,20 @@ export let lastNotify = null; // { text, silent } — последнее пок�
 export let lastAlert = null; // { at, text } — для проверок и интерфейса
 // свой звук включён — уведомление беззвучное (иначе Windows играет свой поверх)
 export const ownSound = () => data.settings.sound && data.settings.volume > 0;
+// щелчок по уведомлению: окно Zen вперёд и LumiTime целиком (то же, что даёт рейка — window.luminoctis.openTime)
+export const alertListener = { observe(_subject, topic) {
+  if (topic != "alertclickcallback") return;
+  const win = mainWindow();
+  if (!win) return;
+  win.focus();
+  win.luminoctis?.openTime?.();
+} };
 export function notify(text, silent = ownSound()) {
   try {
     const n = Cc["@mozilla.org/alert-notification;1"].createInstance(Ci.nsIAlertNotification);
-    n.init("lumitime", "", "LumiTime", text, false, "", "", "", "", null, false, false, silent, []);
+    n.init("lumitime", "", "LumiTime", text, true, "", "", "", "", null, false, false, silent, []);
     lastNotify = { text, silent };
-    Cc["@mozilla.org/alerts-service;1"].getService(Ci.nsIAlertsService).showAlert(n);
+    Cc["@mozilla.org/alerts-service;1"].getService(Ci.nsIAlertsService).showAlert(n, alertListener);
     return true;
   } catch (e) { console.error("LumiTime notification:", e); return false; }
 }

@@ -833,7 +833,7 @@ box.addEventListener("pointerdown", e => {
   const snap = (v, key, hits) => { // ближайший размер другого листа в пределах SNAP
     let best = null;
     for (const n of others) { const o = n[key]; if (Math.abs(o - v) <= SNAP && (!best || Math.abs(o - v) < Math.abs(best.o - v))) best = { o, n }; }
-    if (best) hits.add(best.n);
+    if (best) for (const n of others) if (n[key] == best.o) hits.add(n); // подсвечиваем все листы того же размера
     return best ? best.o : v;
   };
   let w = w0, h = h0, moved = false;

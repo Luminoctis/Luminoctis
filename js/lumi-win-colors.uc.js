@@ -4,6 +4,7 @@
 // ==/UserScript==
 
 UC_API.Windows.waitWindowLoading(window).then(() => {
+  if (ChromeUtils.importESModule(Components.stack.filename.replace(/[^/]*$/, "lumi-paths.sys.mjs")).isLittleWindow(window)) return; // Little Zen: мод в нём ничего не делает
   const base = Components.stack.filename.replace(/[^/]*$/, "");
   const { t } = ChromeUtils.importESModule(base + "lumi-i18n.sys.mjs");
   const mod = ChromeUtils.importESModule(base + "lumi-win-colors.sys.mjs");

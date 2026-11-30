@@ -4,15 +4,15 @@
 import { JS } from "./paths.js";
 import * as store from "./store.js";
 import { dropdown } from "./time-dd.js";
-import { E, h, s, clockOf, goalsBlock, dailyBlock, dailyKey, openPanel, closePanel, panelName, refreshPanel, topicName, topicTag, topicColor, presetName } from "./time-panels.js";
-const { t, localize } = ChromeUtils.importESModule(JS("lumi-i18n.sys.mjs"));
+import { E, h, s, clockOf, confirmButton, dayName, commentField, goalsBlock, dailyBlock, dailyKey, openPanel, closePanel, panelName, refreshPanel, topicName, topicTag, topicColor, presetName } from "./time-panels.js";
+const { t, localize, locale } = ChromeUtils.importESModule(JS("lumi-i18n.sys.mjs"));
 localize(document); // <html lang dir>
 
 ChromeUtils.importESModule(JS("lumi-palette.sys.mjs")).watch(document);
 const root = document.getElementById("lumi-time");
 
 // Режимы: ?mini=1 — тот же главный вид в мини-окне рейки (js/lumi-rail.uc.js; в chrome-рамке «Открыть целиком», внизу кнопки панелей — они открывают большой LumiTime),
-// без него — вся страница LumiTime в скрытой вкладке lumi-time-full (?panel=stats|journal|settings|day — какая панель открыта; по умолчанию Статистика).
+// без него — вся страница LumiTime в скрытой вкладке lumi-time-full (?panel=stats|journal|settings — какая панель открыта; по умолчанию Статистика).
 const q = new URLSearchParams(location.search), mini = q.has("mini"), full = q.has("full");
 document.body.toggleAttribute("lumi-mini", mini);
 document.body.toggleAttribute("lumi-full", full); // большой режим: столбца нет, панель стыкуется к мини-окну рейки (place), всегда открыта
@@ -49,6 +49,8 @@ let els = {}, buttonsKey = "";
 const D = () => E.data;
 const phaseName = () => ({ focus: t("Фокус"), break: t("Перерыв"), "long-break": t("Длинный перерыв") });
 
+// в мини-окне панель открывает большой LumiTime (скрытая вкладка)
+const goPanel = p => (mini ? window.browsingContext.topChromeWindow.luminoctis.openTime(p) : openPanel(p));
 let addingTopic = false;
 // тема — выпадающий список из настроек; «Новая тема…» заменяет его полем ввода (Enter — добавить, Esc/уход — отмена)
 function topicSelect(S, value, on) { // on — свой обработчик (окошко «Добавить время»): { pick(v), isNew() }
@@ -71,8 +73,12 @@ function build() {
   root.replaceChildren(
     h("header", { class: "lt-head" },
       h("b", { class: "lt-title", text: "LumiTime" }),
-      els.streak = h("span", { class: "lt-chip" }),
-      els.month = h("span", { class: "lt-chip" })),
+      els.streakChip = h("span", { class: "lt-chip lt-streak" }, els.streak = h("span"),
+        // «Закончить серию» (видна при наведении, цель-серия): подтверждение вторым нажатием на месте → тот же сброс, что в настройках
+        els.streakEnd = confirmButton("⏹", t("Закончить?"), () => E.endStreak(), "lt-streak-end")),
+      els.month = h("span", { class: "lt-chip" }),
+      // выбранный день (дней несколько); клик — сменить день сегодня
+      els.day = h("button", { class: "lt-chip lt-daychip", hidden: true, title: t("Сменить день"), on: { click: () => { changingDay = true; pickShown = ""; update(); } } })),
     h("div", { class: "lt-seg lt-mode", title: idle ? "" : t("Режим меняется, когда таймер стоит") },
       ["Countdown", "Stopwatch"].map(m => h("button", { text: m == "Countdown" ? t("Отсчёт") : t("Секундомер"), "aria-pressed": String(timerMode == m),
         disabled: !idle, on: { click: () => E.changeTimerMode(m) } }))),
@@ -88,6 +94,7 @@ function build() {
           else if (e.key == "Escape") { e.stopPropagation(); addingTopic = false; build(); }
         }, blur: () => { if (addingTopic) { addingTopic = false; build(); } } } })
       : els.topic = topicSelect(S, st.phase == "focus" ? st.topic : sel.topic)),
+    els.dayPick = h("div", { class: "lt-daypick", hidden: true }),
     h("div", { class: "lt-ring" },
       s("svg", { viewBox: "0 0 120 120", "aria-hidden": "true" },
         s("circle", { class: "lt-track", cx: 60, cy: 60, r: 54 }),
@@ -111,11 +118,12 @@ function build() {
     els.daily = h("div"),
     els.goals = h("div"),
     els.status = h("div", { class: "lt-status" }),
-    h("nav", { class: "lt-nav" }, [["settings", t("Настройки")], ["stats", t("Статистика")], ["journal", t("Журнал")], ["day", t("День")]].map(([p, lb]) =>
-      h("button", { "data-panel": p, text: lb, "aria-pressed": String(panelName() == p),
-      on: { click: () => (mini ? window.browsingContext.topChromeWindow.luminoctis.openTime(p) : openPanel(p)) } }))), // в мини-окне панель открывает большой LumiTime (скрытая вкладка)
+    h("button", { class: "lt-comment-btn", "aria-pressed": String(!!commentPop), on: { click: e => toggleComment(e.currentTarget) } },
+      s("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, s("path", { d: "M4 5h16v11H9l-5 4z" }), s("path", { d: "M12 8v5M9.5 10.5h5" })), h("span", { text: t("Добавить комментарий") })),
+    h("nav", { class: "lt-nav" }, [["settings", t("Настройки")], ["stats", t("Статистика")], ["journal", t("Журнал")]].map(([p, lb]) =>
+      h("button", { "data-panel": p, text: lb, "aria-pressed": String(panelName() == p), on: { click: () => goPanel(p) } }))),
   );
-  buttonsKey = ""; goalsKey = ""; dailyShown = "";
+  buttonsKey = ""; goalsKey = ""; dailyShown = ""; pickShown = "";
   update();
 }
 
@@ -161,11 +169,40 @@ function toggleAdd(anchor) {
   document.addEventListener("pointerdown", outside, true); document.addEventListener("keydown", escKey, true); window.addEventListener("blur", closeAdd);
 }
 
+// окошко «Добавить комментарий»: один текст на сегодняшний день, сохраняется сам (commentField); «×», Esc и клик мимо закрывают (с сохранением)
+let commentPop = null, commentAnchor = null;
+function closeComment() {
+  if (!commentPop) return;
+  commentPop.field.flush();
+  commentPop.remove(); commentPop = null;
+  commentAnchor?.setAttribute("aria-pressed", "false"); commentAnchor = null;
+  document.removeEventListener("pointerdown", commentOutside, true); document.removeEventListener("keydown", commentEsc, true); window.removeEventListener("blur", closeComment);
+}
+const commentOutside = e => { if (commentPop && !commentPop.contains(e.target) && !e.target.closest(".lt-comment-btn")) closeComment(); };
+const commentEsc = e => { if (e.key == "Escape" && commentPop && !document.querySelector(".lt-dd-pop")) { e.preventDefault(); e.stopPropagation(); closeComment(); } };
+function toggleComment(anchor) {
+  if (commentPop) return closeComment();
+  const date = E.localDate(E.now()), field = commentField(date, { rows: 6 });
+  commentPop = h("div", { id: "lumi-time-comment", role: "dialog", "aria-label": t("Комментарий к дню") },
+    h("div", { class: "lt-comment-head" },
+      h("b", { text: new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "long" }).format(new Date(`${date}T12:00:00`)) }),
+      h("button", { class: "lt-close", title: t("Закрыть"), "aria-label": t("Закрыть"), text: "×", on: { click: closeComment } })), field);
+  commentPop.field = field;
+  commentAnchor = anchor; anchor.setAttribute("aria-pressed", "true");
+  document.body.append(commentPop);
+  const r = anchor.getBoundingClientRect(), w = commentPop.offsetWidth, hh = commentPop.offsetHeight;
+  commentPop.style.left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8)) + "px";
+  commentPop.style.top = Math.max(8, Math.min(r.top - hh - 6 >= 8 ? r.top - hh - 6 : r.bottom + 6, innerHeight - hh - 8)) + "px"; // над кнопкой; кнопка ниже видимой части столбца — прижимаем к краю окна
+  const focus = () => field.textarea.focus();
+  field.textarea.disabled ? field.textarea.addEventListener("lt-ready", focus, { once: true }) : focus();
+  document.addEventListener("pointerdown", commentOutside, true); document.addEventListener("keydown", commentEsc, true); window.addEventListener("blur", closeComment);
+}
+
 function button(label, action, cls = "") {
   return h("button", { class: cls, text: label, on: { click: () => E.act(action) } });
 }
 
-let goalsKey = "", dailyShown = "";
+let goalsKey = "", dailyShown = "", pickShown = "", changingDay = false;
 function update() {
   if (!els.main) return;
   const { state: st, settings: S, selection: sel, timerMode } = D(), tm = E.now(), info = E.display(st, tm), idle = st.phase == "idle";
@@ -188,6 +225,20 @@ function update() {
   els.count.hidden = timerMode == "Stopwatch";
   els.count.textContent = t("{0} / {1} до длинного перерыва", st.completedFocuses, every);
 
+  // выбор дня: первое открытие за сегодня (таймер стоит) или «сменить день» — вместо кольца; дней один — выбора нет
+  const dd = E.data.daily, dayNow = E.dailyToday(), picked = dd.picks[dayNow];
+  const pickOn = S.dailyEnabled && !E.data.dailyError && dd.presets.length > 1, showPick = pickOn && (changingDay || (idle && !picked));
+  root.toggleAttribute("lt-picking", showPick);
+  const pk = JSON.stringify([showPick, pickOn, dd.presets, picked]);
+  if (pk != pickShown) {
+    pickShown = pk;
+    els.dayPick.hidden = !showPick;
+    els.dayPick.replaceChildren(h("h4", { text: t("Какой сегодня день?") }), h("div", { class: "lt-day-btns" }, dd.presets.map(p => h("button", { text: dayName(p.name), "data-day": p.id,
+      "aria-pressed": String(p.id == picked), on: { click: () => { changingDay = false; E.dayPick(dayNow, p.id); } } }))));
+    els.day.hidden = !pickOn || !picked || showPick;
+    els.day.textContent = dayName(dd.presets.find(p => p.id == picked)?.name ?? "");
+  }
+
   const overtime = st.timerMode != "Stopwatch" && !idle && E.elapsedMs(st, tm) >= st.plannedMs && st.acceptedOvertime;
   const key = `${st.phase}:${paused}:${overtime}:${timerMode}`;
   if (key != buttonsKey) {
@@ -205,7 +256,9 @@ function update() {
   const sum = E.summary(), liveToday = E.countedTodayMs(st, tm), liveTopic = st.topic.trim() || "Фокус"; // l10n-skip
   const tip = topics => topics.map(([k, ms]) => `${topicName(k)} — ${clockOf(ms)}`).join("\n") || t("Записей нет");
   els.streak.textContent = t("Серия {0} дн · {1}", sum.streak.days, clockOf(sum.streak.totalMs + E.countedSinceMs(st, tm, sum.resetAt)));
-  els.streak.title = t("Серия — дни подряд с фокусом") + "\n" + tip(sum.streak.topics);
+  els.streakEnd.hidden = sum.streak.days == 0; // серии нет — заканчивать нечего
+  els.streakEnd.title = t("Закончить серию");
+  els.streakChip.title = t("Серия — дни подряд с фокусом") + "\n" + tip(sum.streak.topics);
   els.month.textContent = t("Месяц {0}", clockOf(sum.month.totalMs + E.countedMonthMs(st, tm)));
   els.month.title = t("За месяц") + "\n" + tip(sum.month.topics);
   const today = new Map(sum.today.topics);
@@ -236,12 +289,13 @@ function update() {
 
 // перерисовка по событиям движка; поле новой темы, в котором печатают, не пересобираем
 const off = E.subscribe(kind => {
+  if (kind == "day") return refreshPanel(kind); // комментарий дня — столбец не меняется
   if (addingTopic && document.activeElement == els.topic && kind != "load") update();
   else build();
   refreshPanel(kind);
 });
 document.addEventListener("lumi-time-panel", e => {
-  for (const b of root.querySelectorAll(".lt-nav button")) b.setAttribute("aria-pressed", String(b.dataset.panel == e.detail));
+  for (const b of root.querySelectorAll("[data-panel]")) b.setAttribute("aria-pressed", String(b.dataset.panel == e.detail));
 });
 
 // тик раз в секунду — только пока Home видна
@@ -253,10 +307,10 @@ const run = () => {
   timer = setInterval(update, 1000);
 };
 document.addEventListener("visibilitychange", run);
-window.addEventListener("unload", () => { off(); closeAdd(); clearInterval(timer); });
+window.addEventListener("unload", () => { off(); closeAdd(); closeComment(); clearInterval(timer); });
 build();
 run();
-if (!mini) openPanel(["settings", "stats", "journal", "day"].includes(q.get("panel")) ? q.get("panel") : "stats", q.get("section"));
+if (!mini) openPanel(["settings", "stats", "journal"].includes(q.get("panel")) ? q.get("panel") : "stats", q.get("section"));
 // большой режим: панель встаёт справа от мини-окна рейки (#lumi-time-frame в окне браузера) — позицию берём из него, offset* не зависит от анимации появления
 function place() {
   const fr = window.browsingContext?.topChromeWindow?.document.getElementById("lumi-time-frame"), br = window.browsingContext?.embedderElement;

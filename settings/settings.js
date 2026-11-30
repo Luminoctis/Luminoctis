@@ -203,9 +203,8 @@ document.addEventListener("click", event => {
 });
 showTab();
 
-// «Готово» и Esc закрывают панель; клик мимо — нет, рейкой можно пользоваться и при открытых настройках. Esc при непустом поиске сначала очищает его
-const close = () => win.luminoctis.closeSettings();
-$("#done").addEventListener("click", close);
+// Esc закрывает панель (клик мимо — js/lumi-rail.uc.js, подложка и перехват нажатия). Esc при непустом поиске сначала очищает его
+const close = () => win.luminoctis.closeSettings(true); // true — с глитчем
 window.addEventListener("keydown", event => {
   if (event.key != "Escape" || event.defaultPrevented) return;
   if (searching()) { event.preventDefault(); clearFind(true); } else close();
@@ -476,12 +475,28 @@ renderMenuList($("#tabmenu"), "luminoctis.tabmenu.hidden", () => lumi.tabMenuIte
 // ---------- шорткаты: клик по сочетанию — запись нового (js/lumi-keys.sys.mjs), Esc — отмена, ↺ — по умолчанию ----------
 // Мышь: нужен Ctrl, Alt или Shift — иначе обычный клик по вкладке перестал бы работать; нажатие без них отменяет запись.
 let recording = null; // { name, bind }
+window.lumiBusy = () => !!recording; // идёт запись сочетания: клик мимо панели её не закрывает
 function renderKeys() {
   for (const row of document.querySelectorAll("[data-key]")) {
     const name = row.dataset.key;
     row.querySelector(".bind").textContent = keys.label(keys.get(name));
     row.querySelector(".reset").hidden = !Services.prefs.prefHasUserValue(keys.pref(name));
   }
+  renderUnloadHint();
+}
+// описание выключателя «−»: текущее сочетание из luminoctis.keys.unload + переход к его строке в «Клавишах и мыши»
+function renderUnloadHint() {
+  const [a, b] = t("Даже если выключено, вкладку можно выгрузить шорткатом {0}", "{0}").split("{0}");
+  const go = Object.assign(document.createElement("button"), { type: "button", className: "small", textContent: keys.label(keys.get("unload")) });
+  go.addEventListener("click", event => {
+    event.preventDefault();
+    openSection("control");
+    const row = document.querySelector('[data-key="unload"]');
+    const flash = () => { row.scrollIntoView({ block: "center" }); row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1800); };
+    flash();
+    setTimeout(flash, 150);
+  });
+  $("#unload-btn-hint").replaceChildren(a, go, b ?? "");
 }
 const stopRecording = () => {
   recording?.bind.classList.remove("recording");
@@ -963,11 +978,111 @@ upd.installedVersion().then(v => {
   if (!v) for (const el of [$("#update-title"), $("#update-row"), $("#update-auto").closest("label")]) el.style.display = "none";
 });
 
+// ---------- синхронизация через аккаунт Mozilla (js/lumi-sync.sys.mjs: настройки мода, LumiNotes, LumiTime) ----------
+{
+  const { UIState } = ChromeUtils.importESModule("resource://services-sync/UIState.sys.mjs");
+  const sync = ChromeUtils.importESModule(JS("lumi-sync.sys.mjs")), status = $("#sync-status"), now = $("#sync-now"), signIn = $("#sync-signin");
+  let busy = false, failed = "";
+  const when = ms => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(ms));
+  const show = () => {
+    const ui = UIState.get(), signed = ui.status == UIState.STATUS_SIGNED_IN, last = Math.max(+new Date(ui.lastSync || 0), +Services.prefs.getStringPref("luminoctis.sync.last", "0")) || 0;
+    signIn.hidden = signed;
+    now.hidden = !signed;
+    const state = Services.prefs.getStringPref("luminoctis.sync.state", ""); // "busy" — идёт синхронизация (после запуска или ручная), "error" — последняя не удалась
+    if (state == "busy") failed = "";
+    now.disabled = busy || state == "busy";
+    status.textContent = busy || state == "busy" ? t("Синхронизация…") : failed ? t("Ошибка: {0}", failed) : state == "error" ? t("Не удалось синхронизировать")
+      : !signed ? t("Вы не вошли в аккаунт Mozilla — синхронизация не работает")
+      : [ui.email && t("Аккаунт: {0}", ui.email), last ? t("Последняя синхронизация: {0}", when(last)) : t("Ещё не синхронизировалось")].filter(Boolean).join(" · ");
+  };
+  now.addEventListener("click", async () => {
+    busy = true; failed = ""; show();
+    try { await sync.syncNow(); } catch (e) { failed = e?.message ?? String(e); }
+    busy = false; show();
+  });
+  signIn.addEventListener("click", async () => { // родной вход Zen/Firefox; не вышло — страница настроек Sync
+    try { await win.gSync.openFxAEmailFirstPage("luminoctis-settings"); } catch { win.openTrustedLinkIn("about:preferences#sync", "tab"); }
+  });
+  // «Вернуть настройки»: последняя копия luminoctis.* (делается перед первой синхронизацией настроек и перед каждым применением чужих)
+  const restoreStatus = $("#sync-restore-status"), restoreBox = $("#sync-restore-confirm"), restoreBtn = $("#sync-restore");
+  const showBackup = async () => {
+    const b = await sync.lastPrefsBackup();
+    restoreBtn.disabled = !b;
+    restoreStatus.textContent = b ? t("Последняя копия: {0}", when(b.date)) : t("Копий пока нет");
+    return b;
+  };
+  restoreBtn.addEventListener("click", async () => {
+    const b = await showBackup();
+    if (!b) return;
+    const yes = el("button", { id: "sync-restore-yes", className: "danger", textContent: t("Вернуть") }), no = el("button", { id: "sync-restore-no", textContent: t("Отмена") });
+    yes.addEventListener("click", async () => {
+      restoreBox.replaceChildren();
+      try { restoreStatus.textContent = t("Возвращено настроек: {0}", await sync.restorePrefs() ?? 0); } catch (e) { restoreStatus.textContent = t("Ошибка: {0}", e?.message ?? String(e)); }
+    });
+    no.addEventListener("click", () => restoreBox.replaceChildren());
+    restoreBox.replaceChildren(el("div", { className: "confirm" }, el("span", { textContent: t("Вернуть настройки из копии от {0}? Текущие настройки мода будут заменены.", when(b.date)) }), yes, no));
+  });
+  showBackup();
+  const obs = () => show();
+  Services.obs.addObserver(obs, UIState.ON_UPDATE);
+  watchPref("luminoctis.sync.last", show);
+  watchPref("luminoctis.sync.state", show);
+  window.addEventListener("unload", () => Services.obs.removeObserver(obs, UIState.ON_UPDATE));
+  show();
+}
+
+// ---------- Телефон и Google Диск (js/lumi-drive.sys.mjs: вход, синхронизация папки notes с Диском; QR — settings/qrcode.mjs, MIT) ----------
+{
+  const drive = ChromeUtils.importESModule(JS("lumi-drive.sys.mjs")), status = $("#drive-status"), connect = $("#drive-connect"), now = $("#drive-now"), off = $("#drive-off");
+  let failed = "", busy = false;
+  const when = ms => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(ms));
+  const show = () => {
+    const s = drive.getStatus();
+    connect.hidden = s.connected;
+    connect.disabled = s.connecting;
+    now.hidden = off.hidden = !s.connected;
+    now.disabled = busy || s.state == "syncing";
+    status.textContent = !s.connected ? (s.connecting ? t("Синхронизация…") : failed ? t("Ошибка: {0}", failed) : s.state == "expired" ? s.error : t("Не подключено"))
+      : s.state == "syncing" ? t("Синхронизация…") : s.state == "error" ? t("Ошибка: {0}", s.error) : s.state == "offline" ? t("Нет связи с Google")
+      : [s.email ? t("Подключено: {0}", s.email) : t("Подключено"), s.last ? t("Последняя синхронизация: {0}", when(s.last)) : t("Ещё не синхронизировалось")].join(" · ");
+  };
+  connect.addEventListener("click", async () => {
+    failed = "";
+    show();
+    const p = drive.connect(win);
+    show();
+    try { await p; } catch (e) { failed = e?.message ?? String(e); }
+    show();
+  });
+  now.addEventListener("click", async () => {
+    busy = true; failed = ""; show();
+    try { await drive.syncNow(); } catch (e) { failed = e?.message ?? String(e); }
+    busy = false; show();
+  });
+  off.addEventListener("click", async () => {
+    try { await drive.disconnect(); } catch (e) { failed = e?.message ?? String(e); }
+    show();
+  });
+  const obs = () => show();
+  Services.obs.addObserver(obs, drive.TOPIC_STATUS);
+  window.addEventListener("unload", () => Services.obs.removeObserver(obs, drive.TOPIC_STATUS));
+  try { // QR со ссылкой на приложение: чёрные модули на белом, SVG
+    const qr = ChromeUtils.importESModule(new URL("qrcode.mjs", location.href).href).qrcode(0, "M");
+    qr.addData(drive.APP_URL);
+    qr.make();
+    const n = qr.getModuleCount();
+    let d = "";
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
+    $("#drive-qr-img").innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges"><path d="${d}"/></svg>`;
+  } catch (e) { console.warn("Luminoctis QR:", e); }
+  show();
+}
+
 // ---------- сохранить настройки в файл / загрузить из файла (вкладка «О моде») ----------
 // Формат: { luminoctis: версия, date, prefs: { имя: bool | число | строка } }. Служебное (миграции, пути, ключи доступа, состояние обновлений) не входит.
 {
   const pr = Services.prefs, ZEN = ["zen.view.compact.hide-toolbar"]; // Zen-настройки, которые меняются в «Автоскрытии»
-  const SKIP = /\.(migrated|seeded)$|-cut$|\.key\.|^luminoctis\.(toolbar\.layout|settings\.tab|home\.dir|home\.wallpaper\.folder|notes\.trash-dir)$|^luminoctis\.(dev|update)\./;
+  const SKIP = /\.(migrated|seeded)$|-cut$|\.key\.|^luminoctis\.(toolbar\.layout|settings\.tab|home\.dir|home\.wallpaper\.folder|notes\.trash-dir)$|^luminoctis\.(dev|update|sync)\./;
   const allowed = name => ZEN.includes(name) || name == "luminoctis.update.auto-check" || (name.startsWith("luminoctis.") && !SKIP.test(name));
   const read = name => {
     switch (pr.getPrefType(name)) {
@@ -1032,7 +1147,6 @@ upd.installedVersion().then(v => {
     fp.defaultString = "luminoctis-settings.json"; fp.defaultExtension = "json";
     fp.open(r => { if (r == Ci.nsIFilePicker.returnOK || r == Ci.nsIFilePicker.returnReplace) done(fp.file.path); });
   };
-  $("#open-debug").addEventListener("click", () => win.lumiDebug?.open());
   $("#backup-save").addEventListener("click", () => pick(true, p => backup.saveTo(p).catch(e => status(t("Ошибка: {0}", e.message)))));
   $("#backup-load").addEventListener("click", () => pick(false, p => backup.loadFrom(p)));
 }

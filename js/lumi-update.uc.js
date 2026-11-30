@@ -4,6 +4,7 @@
 // ==/UserScript==
 
 (() => {
+  if (ChromeUtils.importESModule(Components.stack.filename.replace(/[^/]*$/, "lumi-paths.sys.mjs")).isLittleWindow(window)) return; // Little Zen: мод в нём ничего не делает
   const PREF = "luminoctis.update.available";
   const root = document.documentElement;
   // атрибутом, потому что @media -moz-pref() не умеет «строка не пуста»

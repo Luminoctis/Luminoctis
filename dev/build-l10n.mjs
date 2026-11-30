@@ -11,7 +11,7 @@ const subs = s => [...new Set(s.match(/\{\d+\}/g) ?? [])].sort().join();
 // → { files: { "lumi-l10n-en.sys.mjs": текст }, errors: [], keys: число }
 export function build() {
   const dir = path.join(root, "dev", "l10n"), errors = [], merged = {}, from = {};
-  for (const f of fs.readdirSync(dir).filter(f => f.endsWith(".json")).sort()) {
+  for (const f of fs.readdirSync(dir).filter(f => f.endsWith(".json") && f != "app.json").sort()) {
     let data;
     try { data = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8").replace(/^\uFEFF/, "")); } catch (e) { errors.push(`${f}: не читается JSON (${e.message})`); continue; }
     for (const [key, tr] of Object.entries(data)) {

@@ -4,6 +4,7 @@
 // ==/UserScript==
 
 (() => {
+  if (ChromeUtils.importESModule(Components.stack.filename.replace(/[^/]*$/, "lumi-paths.sys.mjs")).isLittleWindow(window)) return; // Little Zen: мод в нём ничего не делает
 
 // Родной выбор поисковика Firefox включает разовый «режим поиска» и стирает адрес из поля.
 // Здесь обычный клик по поисковику (или Enter на нём) делает его поисковиком по умолчанию — родной настройкой

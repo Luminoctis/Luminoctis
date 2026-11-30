@@ -42,9 +42,8 @@
     <button id="theme-create" class="dashed" data-lumi-l10n>+ Создать тему</button>
     <label class="row" title="Цвет акцента берётся из текущих обоев Главной; выключите — вернётся цвет палитры" data-lumi-l10n-title><div class="text"><b data-lumi-l10n>Цвет акцента из обоев</b><span data-lumi-l10n>Берётся из текущих обоев Главной</span></div><input type="checkbox" data-pref="luminoctis.home.accentFromWallpaper"></label>
     <label class="row" title="Пока идёт загрузка — светящиеся линии от кнопки загрузок; когда кончилась — волна по окну" data-lumi-l10n-title><div class="text"><b data-lumi-l10n>Эффект загрузок</b><span data-lumi-l10n>Линии во время загрузки и волна в конце</span></div><input type="checkbox" data-pref="luminoctis.look.download-fx" data-default="true"></label>
-    <label class="row" title="Примерно раз в 100 смен вкладки интерфейс на 150 мс «ломается»: RGB-сдвиг, дрожание и шум" data-lumi-l10n-title><div class="text"><b data-lumi-l10n>Редкий глитч</b><span data-lumi-l10n>Иногда при смене вкладки интерфейс на миг „ломается“</span></div><input type="checkbox" data-pref="luminoctis.look.tab-glitch" data-default="true"></label>
-    <label class="row" title="Один раз за запуск браузера, в первом окне: короткий глитч, без звука" data-lumi-l10n-title><div class="text"><b data-lumi-l10n>Глитч при запуске</b><span data-lumi-l10n>Один раз, когда открывается браузер</span></div><input type="checkbox" data-pref="luminoctis.look.startup-glitch" data-default="true"></label>
-    <div class="row snd" data-sound="glitch"><div class="text"><b data-lumi-l10n>Звук глитча</b><span data-lumi-l10n>Отдельно от остальных звуков, громкость — в группе „Звуки“ ниже</span></div>
+    <label class="row" title="Короткий глитч интерфейса при запуске браузера и при закрытии настроек" data-lumi-l10n-title><div class="text"><b data-lumi-l10n>Глитч</b><span data-lumi-l10n>При запуске браузера и при закрытии настроек</span></div><input type="checkbox" data-pref="luminoctis.look.startup-glitch" data-default="true"></label>
+    <div class="row snd" data-sound="glitch"><div class="text"><b data-lumi-l10n>Звук глитча</b><span data-lumi-l10n>Отдельно от остальных звуков, громкость — в группе „Звуки“ ниже; звучит и при закрытии настроек</span></div>
       <button class="snd-btn snd-play" title="Прослушать" data-lumi-l10n-title>▶</button>
       <input type="checkbox" data-pref="luminoctis.sounds.glitch.enabled" data-default="true"></div>
 
@@ -87,7 +86,7 @@
     </label>
     <label class="row" title="Выезжает у верхнего края или при наведении на полосу вкладок" data-lumi-l10n-title>
       <div class="text"><b data-lumi-l10n>Адресная строка</b><span data-lumi-l10n>Выезжает у верхнего края</span></div>
-      <input type="checkbox" data-pref="zen.view.compact.hide-toolbar" data-reset-to="true">
+      <input type="checkbox" data-pref="zen.view.compact.hide-toolbar">
     </label>
     <div class="row stack" id="compact-transparency" title="Рейка, полоса вкладок и адресная строка поверх сайта, %. Работает только в прозрачном режиме окна (Вид → Прозрачность окна) — в непрозрачном они сплошные" data-lumi-l10n-title>
       <div class="text"><b data-lumi-l10n>Прозрачность выехавшей панели</b><span data-lumi-l10n>Только в прозрачном режиме окна, %</span></div>
@@ -169,6 +168,10 @@
     <label class="row">
       <div class="text"><b data-lumi-l10n>Выгруженные — серыми</b><span data-lumi-l10n>Чёрно-белые и затемнённые</span></div>
       <input type="checkbox" data-pref="luminoctis.tabs.no-grey-unloaded" data-inverted>
+    </label>
+    <label class="row">
+      <div class="text"><b data-lumi-l10n>Кнопка «−» на вкладке</b><span id="unload-btn-hint"></span></div>
+      <input type="checkbox" data-pref="luminoctis.tabs.unload-button" data-default="true">
     </label>
     <label class="row" title="Вкладка «Главная» не выгружается ни таймером, ни кнопкой «Выгрузить». Без флажка она выгружается как обычная вкладка и открывается заново по «L»" data-lumi-l10n-title>
       <div class="text"><b data-lumi-l10n>Никогда не выгружать Главную</b><span data-lumi-l10n>Ни по таймеру, ни кнопкой «Выгрузить»</span></div>
@@ -409,7 +412,6 @@
       <button class="bind"></button>
       <div class="text"><b data-lumi-l10n>Выгрузить вкладку или закреп</b><span data-lumi-l10n>Клик по вкладке или закрепу с кнопкой</span></div>
       <button class="small reset" title="Вернуть по умолчанию" data-lumi-l10n-title>↺</button>
-      <span class="ok" data-lumi-l10n>работает</span>
     </div>
     <div class="row key-row" data-key="tabLeft">
       <button class="bind"></button>
@@ -443,15 +445,41 @@
     <label class="row"><div class="text"><b data-lumi-l10n>Проверять и устанавливать обновления при запуске</b><span data-lumi-l10n>Новая версия ставится сама, вкладки вернутся</span></div><input type="checkbox" id="update-auto" data-pref="luminoctis.update.auto-check" data-default="true"></label>
     <p id="update-none" class="note" hidden data-lumi-l10n>Обновления недоступны: мод поставлен не установщиком (под Sine его обновляет сам Sine).</p>
 
+    <h2 id="sync-title"><span data-lumi-l10n>Синхронизация</span> <span class="hint" data-lumi-l10n>· через аккаунт Mozilla, данные шифруются</span></h2>
+    <div class="row" id="sync-row">
+      <div class="text"><b data-lumi-l10n>Аккаунт Mozilla</b><span id="sync-status"></span></div>
+      <button id="sync-signin" class="small" hidden data-lumi-l10n>Войти</button>
+      <button id="sync-now" class="small" hidden data-lumi-l10n>Синхронизировать сейчас</button>
+    </div>
+    <label class="row"><div class="text"><b data-lumi-l10n>Настройки мода</b><span data-lumi-l10n>Вид, рейка, Главная, клавиши, кнопки панели, избранные обои — на всех ваших компьютерах</span></div><input type="checkbox" data-pref="luminoctis.sync.settings" data-default="true"></label>
+    <label class="row"><div class="text"><b>LumiNotes</b><span data-lumi-l10n>Листы и их раскладка. Спорные правки не пропадают — старая версия уходит в Корзину</span></div><input type="checkbox" data-pref="luminoctis.sync.notes" data-default="true"></label>
+    <label class="row"><div class="text"><b>LumiTime</b><span data-lumi-l10n>Журнал, настройки и «Каждый день». Идущий таймер у каждого компьютера свой</span></div><input type="checkbox" data-pref="luminoctis.sync.time" data-default="true"></label>
+    <div class="row stack" id="sync-restore-row">
+      <div class="text"><b data-lumi-l10n>Копия настроек перед синхронизацией</b><span id="sync-restore-status"></span></div>
+      <div class="key"><button id="sync-restore" data-lumi-l10n>Вернуть настройки</button></div>
+      <div id="sync-restore-confirm"></div>
+    </div>
+
+    <h2 id="drive-title"><span data-lumi-l10n>Телефон и Google Диск</span> <span class="hint" data-lumi-l10n>· заметки LumiNotes на телефоне</span></h2>
+    <div class="row" id="drive-row">
+      <div class="text"><b data-lumi-l10n>Google Диск</b><span id="drive-status"></span></div>
+      <div class="key">
+        <button id="drive-connect" class="small" data-lumi-l10n>Подключить Google Диск</button>
+        <button id="drive-now" class="small" hidden data-lumi-l10n>Синхронизировать сейчас</button>
+        <button id="drive-off" class="small" hidden data-lumi-l10n>Отключить</button>
+      </div>
+    </div>
+    <div class="row" id="drive-qr-row">
+      <div class="text"><b data-lumi-l10n>Приложение на телефоне</b><span data-lumi-l10n>Откройте luminoctis.github.io и войдите через Google — листы те же, что и здесь</span></div>
+      <figure id="drive-qr"><div id="drive-qr-img"></div><figcaption data-lumi-l10n>Отсканируй телефоном</figcaption></figure>
+    </div>
+
     <h2><span data-lumi-l10n>Перенос настроек</span> <span class="hint" data-lumi-l10n>· на другой компьютер или профиль</span></h2>
     <div class="row stack" title="В файл попадают настройки мода и автоскрытие адресной строки. Пути, ключи доступа к обоям и служебные данные — нет" data-lumi-l10n-title>
       <div class="text"><b data-lumi-l10n>Резервная копия настроек</b><span id="backup-status" data-lumi-l10n>Сохраните настройки в файл или загрузите из него</span></div>
       <div class="key"><button id="backup-save" data-lumi-l10n>Сохранить настройки в файл…</button><button id="backup-load" data-lumi-l10n>Загрузить из файла…</button></div>
       <div id="backup-confirm"></div>
     </div>
-
-    <h2 data-lumi-l10n>Отладка</h2>
-    <div class="row"><div class="text"><b data-lumi-l10n>Окно отладки</b><span data-lumi-l10n>Запуск эффектов вручную · Ctrl + Alt + Shift + D</span></div><button id="open-debug" data-lumi-l10n>Открыть</button></div>
 
     <h2 data-lumi-l10n>Ссылки</h2>
     <a class="row link" id="about-github" href="https://github.com/Luminoctis/Luminoctis"><div class="text"><b>GitHub</b><span data-lumi-l10n>Исходники, релизы и сообщения об ошибках</span></div><span class="arrow">↗</span></a>
@@ -461,6 +489,5 @@
 </main>
 </div>
 
-<footer><button id="done" class="primary" data-lumi-l10n>Готово</button></footer>
 </body>
 </html>

@@ -6,6 +6,7 @@
 // Оверлей #lumi-downloads-fx (chrome.css, «Эффект загрузок») виден только пока есть активные загрузки: без них нет ни одной бесконечной анимации.
 // Волна — только после успешного завершения; ошибка или отмена просто гасят линии.
 (() => {
+  if (ChromeUtils.importESModule(Components.stack.filename.replace(/[^/]*$/, "lumi-paths.sys.mjs")).isLittleWindow(window)) return; // Little Zen: мод в нём ничего не делает
   const PREF = "luminoctis.look.download-fx";
   const enabled = () => Services.prefs.getBoolPref(PREF, true);
   const { Downloads } = ChromeUtils.importESModule("resource://gre/modules/Downloads.sys.mjs");
@@ -23,13 +24,20 @@
     const layout = () => {
       const W = window.innerWidth, H = window.innerHeight;
       const nav = rect("nav-bar"), btn = rect("downloads-button"), rail = rect("lumi-rail");
-      const navOk = nav && nav.width > 0 && nav.bottom > 0;
-      const ny = navOk ? nav.bottom : 40;
-      const ox = btn?.width ? btn.left + btn.width / 2 : navOk ? nav.right - 24 : W - 24;
-      const oy = btn?.width ? btn.top + btn.height / 2 : navOk ? nav.top + nav.height / 2 : 20;
-      const rx = rail && rail.width > 0 && rail.right < ox ? rail.right : 0;
+      // Compacting: спрятанная панель адреса (обёртка свёрнута до 8px-зоны) и уехавшая рейка в расчёт не идут — эффект прилипает к видимым краям
+      const wrap = rect("zen-appcontent-navbar-wrapper"), hidden = wrap && wrap.height <= 20;
+      const right = document.documentElement.hasAttribute("lumi-rail-right");
+      const navOk = nav && nav.width > 0 && nav.bottom > 0 && !hidden;
+      const ny = navOk ? nav.bottom : hidden ? Math.max(rect("lumi-tabstrip")?.bottom || 0, rect("tabbrowser-tabpanels")?.top || 0) : 40;
+      const railOn = rail && rail.width > 0;
+      // рейка слева: вертикальная линия на её правом краю, спрятана → у левого края окна; справа — зеркально; горизонтали идут от hl до hr
+      const rx = right ? (railOn ? Math.min(W, rail.left) : W) : railOn ? Math.max(0, rail.right) : 0;
+      const hl = right ? 0 : rx, hr = right ? rx : W;
+      const bOk = btn?.width && !hidden && btn.bottom > 0;
+      const ox = bOk ? btn.left + btn.width / 2 : navOk ? nav.right - 24 : hr - 24;
+      const oy = bOk ? btn.top + btn.height / 2 : navOk ? nav.top + nav.height / 2 : hidden ? ny : 20;
       const far = Math.hypot(Math.max(ox, W - ox), Math.max(oy, H - oy));
-      for (const [k, v] of Object.entries({ ox, oy, rx, ny, W, H, wd: far * 2 })) fx.style.setProperty(`--lumi-dlfx-${k}`, `${Math.round(v)}px`);
+      for (const [k, v] of Object.entries({ ox, oy, rx, hl, hr, ny, W, H, wd: far * 2 })) fx.style.setProperty(`--lumi-dlfx-${k}`, `${Math.round(v)}px`);
     };
     const progress = () => {
       let sum = 0, n = 0;
@@ -49,7 +57,7 @@
       const btn = document.getElementById("downloads-button");
       if (btn) { btn.setAttribute("lumi-dlfx-done", ""); setTimeout(() => btn.removeAttribute("lumi-dlfx-done"), 900); } // подсветка кнопки (reduced-motion)
       fx.hidden = false;
-      for (const delay of [0, 0.14]) {
+      for (const delay of [0, 0.15]) { // задержка кратна кадру 1/60 с (9 кадров): обе волны шагают в один кадр, окно не перерисовывается чаще 60 раз/с
         const w = Object.assign(div("lumi-dlfx-wave"), { style: `animation-delay: ${delay}s` });
         w.addEventListener("animationend", () => { w.remove(); if (!active.size) sync(); });
         fx.append(w);
@@ -72,6 +80,6 @@
     await list.addView(view);
     Services.prefs.addObserver(PREF, sync);
     window.addEventListener("unload", () => { list.removeView(view); Services.prefs.removeObserver(PREF, sync); }, { once: true });
-    window.lumiDownloadsFx = { fx, active, sync, wave, enabled };
+    window.lumiDownloadsFx = { fx, active, sync, wave, enabled, layout };
   });
 })();

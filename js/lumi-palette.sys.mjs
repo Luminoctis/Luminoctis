@@ -7,6 +7,7 @@
 // chrome://userscripts/content/lumi-palette.sys.mjs. Цвета ставятся переменными --lumi-<токен> на корень документа,
 // значения Tokyo Night в chrome.css — запасные (если скрипты не загрузились).
 const { t } = ChromeUtils.importESModule(new URL("lumi-i18n.sys.mjs", import.meta.url).href);
+const { isLittleWindow } = ChromeUtils.importESModule(new URL("lumi-paths.sys.mjs", import.meta.url).href);
 export const TOKENS = ["bg0", "bg1", "surface", "raised", "fg", "muted", "dim", "accent",
   "blue", "cyan", "teal", "green", "yellow", "orange", "red", "pink", "purple"];
 // подписи для панели настроек, по группам
@@ -91,10 +92,10 @@ const WIN = LOOK + "window", KIND = LOOK + "blur-kind", HOME_MODE = "luminoctis.
 const pr = Services.prefs;
 const { PrivateBrowsingUtils } = ChromeUtils.importESModule("resource://gre/modules/PrivateBrowsingUtils.sys.mjs");
 export const isPrivate = w => { try { return !!w && PrivateBrowsingUtils.isWindowPrivate(w); } catch { return false; } };
-// w — окно: в приватном «Обои» всегда как «Непрозрачный» (обои в инкогнито цветовые); без окна — настройка как есть
+// w — окно: в приватном «Обои» всегда как «Непрозрачный» (обои в инкогнито цветовые); в Little Zen — тоже (обоев Home под окном там нет); без окна — настройка как есть
 export const windowMode = w => {
   const m = pr.getStringPref(WIN, "");
-  return m == "transparent" || (m == "wallpaper" && !isPrivate(w)) ? m : "opaque";
+  return m == "transparent" || (m == "wallpaper" && !isPrivate(w) && !isLittleWindow(w)) ? m : "opaque";
 };
 const blurKind = () => { const k = pr.getStringPref(KIND, "acrylic"); return ["none", "blur", "mica"].includes(k) ? k : "acrylic"; };
 // разовая миграция (2026-10-30): «Размыть то, что за окном» → blur-kind=blur (если окно прозрачное), Mica в старом переключателе → blur-kind=mica
@@ -125,10 +126,9 @@ const gray = h => {
 const paint = doc => {
   const c = colors(), o = override(), root = doc.documentElement, w = doc.defaultView, priv = isPrivate(w);
   if (HEX.test(o)) c.accent = o;
-  // светлая своя тема: значки и кнопки окна Zen рисует по схеме (chrome.css: --toolbar-color-scheme: dark !important) — подбираем по яркости фона
+  // светлая своя тема: значки и кнопки окна Zen рисует по схеме — chrome.css :root[lumi-light] ставит light (inline !important из JS не перебивает !important userChrome); подбираем по яркости фона
   const [r0, g0, b0] = [1, 3, 5].map(i => parseInt(c.bg0.slice(i, i + 2), 16));
   const light = 0.299 * r0 + 0.587 * g0 + 0.114 * b0 > 140;
-  root.style.setProperty("--toolbar-color-scheme", light ? "light" : "dark", "important");
   root.toggleAttribute("lumi-light", light); // CSS страниц и окна: стекло светлой темы плотнее (тёмный текст на тёмных обоях)
   const mode = windowMode(w), glass = glassDocs.has(doc) && mode != "opaque";
   let solid = 100 - int(SEE, 90);
@@ -141,6 +141,8 @@ const paint = doc => {
   // непрозрачный bg0: текст на акценте, подложка сайтов. В стекле — 99%: сплошной (100%) фон Firefox считает «непрозрачной областью» окна
   // и сужает под ней стекло Windows — при загрузке и переключении вкладок вылезали чёрные полосы (js/lumi-home-live.uc.js, fullGlass)
   root.style.setProperty("--lumi-solid", glass ? `color-mix(in srgb, ${c.bg0} 99%, transparent)` : c.bg0);
+  // плотность слоя surface (панели), для чужих сплошных панелей в стекле (Little Zen: закладки, «Open in»)
+  if (glass) root.style.setProperty("--lumi-glass-a", `${Math.min(100, solid + LIFT.surface)}%`); else root.style.removeProperty("--lumi-glass-a");
   root.toggleAttribute("lumi-glass", glass);
   root.toggleAttribute("lumi-wallpaper", glass && mode == "wallpaper");
   root.toggleAttribute("lumi-private", priv);

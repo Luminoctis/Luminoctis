@@ -7,6 +7,7 @@
 // и грузим во вкладку home/time-block.html. Каждое окно обслуживает только свои вкладки (embedderElement в этом окне).
 // Сначала строгий режим (lumi-strict.sys.mjs block), потом блок фокуса в движке (lumi-time.sys.mjs focusBlock): включено, список не пуст, фокус идёт (не пауза); в перерыв — только со «строгим режимом» (blockBreaks).
 (() => {
+  if (ChromeUtils.importESModule(Components.stack.filename.replace(/[^/]*$/, "lumi-paths.sys.mjs")).isLittleWindow(window)) return; // Little Zen: мод в нём ничего не делает
   const { jsUrl, pageUrl } = ChromeUtils.importESModule(Components.stack.filename.replace(/[^/]*$/, "lumi-paths.sys.mjs"));
   const engine = ChromeUtils.importESModule(jsUrl("lumi-time.sys.mjs"));
   const strict = ChromeUtils.importESModule(jsUrl("lumi-strict.sys.mjs"));

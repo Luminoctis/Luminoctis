@@ -241,17 +241,6 @@
     "ja": "ログ",
     "de": "Protokoll"
   },
-  "День": {
-    "en": "Day",
-    "zh": "日",
-    "es": "Día",
-    "ar": "يوم",
-    "pt": "Dia",
-    "id": "Hari",
-    "fr": "Jour",
-    "ja": "日",
-    "de": "Tag"
-  },
   "Минуты": {
     "en": "Minutes",
     "zh": "分钟",
@@ -857,16 +846,16 @@
     "ja": "全期間",
     "de": "Gesamt"
   },
-  "Отметки: {0}": {
-    "en": "Marks: {0}",
-    "zh": "打卡:{0}",
-    "es": "Marcas: {0}",
-    "ar": "العلامات: {0}",
-    "pt": "Marcações: {0}",
-    "id": "Tanda: {0}",
-    "fr": "Marques : {0}",
-    "ja": "チェック: {0}",
-    "de": "Markierungen: {0}"
+  "{0} из {1}": {
+    "en": "{0} of {1}",
+    "zh": "{0}/{1}",
+    "es": "{0} de {1}",
+    "ar": "{0} من {1}",
+    "pt": "{0} de {1}",
+    "id": "{0} dari {1}",
+    "fr": "{0} sur {1}",
+    "ja": "{1}日中{0}日",
+    "de": "{0} von {1}"
   },
   "сделал": {
     "en": "done",
@@ -1825,17 +1814,6 @@
     "ja": "書き込みを再試行 ({0})",
     "de": "Schreiben wiederholen ({0})"
   },
-  "фокус {0} · перерывы {1}": {
-    "en": "focus {0} · breaks {1}",
-    "zh": "专注 {0} · 休息 {1}",
-    "es": "enfoque {0} · descansos {1}",
-    "ar": "تركيز {0} · استراحات {1}",
-    "pt": "foco {0} · pausas {1}",
-    "id": "fokus {0} · istirahat {1}",
-    "fr": "concentration {0} · pauses {1}",
-    "ja": "集中 {0} · 休憩 {1}",
-    "de": "Fokus {0} · Pausen {1}"
-  },
   "фокус {0}": {
     "en": "focus {0}",
     "zh": "专注 {0}",
@@ -1967,105 +1945,6 @@
     "fr": "Nouvelle tâche — Enter",
     "ja": "新しいタスク — Enter",
     "de": "Neue Aufgabe — Enter"
-  },
-  "Комментарий к дню… (Ctrl+Enter — добавить)": {
-    "en": "Comment on the day… (Ctrl+Enter to add)",
-    "zh": "当天备注…(Ctrl+Enter 添加)",
-    "es": "Comentario del día… (Ctrl+Enter para añadir)",
-    "ar": "تعليق على اليوم… (Ctrl+Enter للإضافة)",
-    "pt": "Comentário do dia… (Ctrl+Enter para adicionar)",
-    "id": "Komentar hari ini… (Ctrl+Enter untuk menambah)",
-    "fr": "Commentaire du jour… (Ctrl+Enter pour ajouter)",
-    "ja": "一日のコメント…(Ctrl+Enter で追加)",
-    "de": "Kommentar zum Tag… (Ctrl+Enter zum Hinzufügen)"
-  },
-  "Предыдущий день": {
-    "en": "Previous day",
-    "zh": "前一天",
-    "es": "Día anterior",
-    "ar": "اليوم السابق",
-    "pt": "Dia anterior",
-    "id": "Hari sebelumnya",
-    "fr": "Jour précédent",
-    "ja": "前の日",
-    "de": "Vorheriger Tag"
-  },
-  " · сегодня": {
-    "en": " · today",
-    "zh": " · 今天",
-    "es": " · hoy",
-    "ar": " · اليوم",
-    "pt": " · hoje",
-    "id": " · hari ini",
-    "fr": " · aujourd'hui",
-    "ja": " · 今日",
-    "de": " · heute"
-  },
-  "Следующий день": {
-    "en": "Next day",
-    "zh": "后一天",
-    "es": "Día siguiente",
-    "ar": "اليوم التالي",
-    "pt": "Dia seguinte",
-    "id": "Hari berikutnya",
-    "fr": "Jour suivant",
-    "ja": "次の日",
-    "de": "Nächster Tag"
-  },
-  "Задачи": {
-    "en": "Tasks",
-    "zh": "任务",
-    "es": "Tareas",
-    "ar": "المهام",
-    "pt": "Tarefas",
-    "id": "Tugas",
-    "fr": "Tâches",
-    "ja": "タスク",
-    "de": "Aufgaben"
-  },
-  "Фокус за день": {
-    "en": "Focus for the day",
-    "zh": "当天专注",
-    "es": "Enfoque del día",
-    "ar": "تركيز اليوم",
-    "pt": "Foco do dia",
-    "id": "Fokus hari ini",
-    "fr": "Concentration du jour",
-    "ja": "その日の集中",
-    "de": "Fokus des Tages"
-  },
-  "Удалить задачу": {
-    "en": "Delete task",
-    "zh": "删除任务",
-    "es": "Eliminar tarea",
-    "ar": "حذف المهمة",
-    "pt": "Excluir tarefa",
-    "id": "Hapus tugas",
-    "fr": "Supprimer la tâche",
-    "ja": "タスクを削除",
-    "de": "Aufgabe löschen"
-  },
-  "Комментарии": {
-    "en": "Comments",
-    "zh": "备注",
-    "es": "Comentarios",
-    "ar": "التعليقات",
-    "pt": "Comentários",
-    "id": "Komentar",
-    "fr": "Commentaires",
-    "ja": "コメント",
-    "de": "Kommentare"
-  },
-  "Удалить комментарий": {
-    "en": "Delete comment",
-    "zh": "删除备注",
-    "es": "Eliminar comentario",
-    "ar": "حذف التعليق",
-    "pt": "Excluir comentário",
-    "id": "Hapus komentar",
-    "fr": "Supprimer le commentaire",
-    "ja": "コメントを削除",
-    "de": "Kommentar löschen"
   },
   "Добавить комментарий": {
     "en": "Add comment",
@@ -2726,5 +2605,247 @@
     "fr": "Argent",
     "ja": "お金",
     "de": "Geld"
+  },
+  "Паузы": {
+    "en": "Pauses",
+    "zh": "暂停",
+    "es": "Pausas",
+    "ar": "فترات الإيقاف المؤقت",
+    "pt": "Paradas",
+    "id": "Jeda",
+    "fr": "Arrêts",
+    "ja": "一時停止",
+    "de": "Unterbrechungen"
+  },
+  "паузы {0}": {
+    "en": "pauses {0}",
+    "zh": "暂停 {0}",
+    "es": "pausas {0}",
+    "ar": "إيقاف مؤقت {0}",
+    "pt": "paradas {0}",
+    "id": "jeda {0}",
+    "fr": "arrêts {0}",
+    "ja": "一時停止 {0}",
+    "de": "Unterbrechungen {0}"
+  },
+  "перерывы {0}": {
+    "en": "breaks {0}",
+    "zh": "休息 {0}",
+    "es": "descansos {0}",
+    "ar": "استراحات {0}",
+    "pt": "pausas {0}",
+    "id": "istirahat {0}",
+    "fr": "pauses {0}",
+    "ja": "休憩 {0}",
+    "de": "Pausen {0}"
+  },
+  "Комментарий к дню": {
+    "en": "Day comment",
+    "zh": "当天备注",
+    "es": "Comentario del día",
+    "ar": "تعليق اليوم",
+    "pt": "Comentário do dia",
+    "id": "Komentar hari ini",
+    "fr": "Commentaire du jour",
+    "ja": "その日のコメント",
+    "de": "Tageskommentar"
+  },
+  "Комментарий к дню…": {
+    "en": "Comment for the day…",
+    "zh": "当天备注…",
+    "es": "Comentario del día…",
+    "ar": "تعليق اليوم…",
+    "pt": "Comentário do dia…",
+    "id": "Komentar hari ini…",
+    "fr": "Commentaire du jour…",
+    "ja": "その日のコメント…",
+    "de": "Tageskommentar …"
+  },
+  "Задачи": {
+    "en": "Tasks",
+    "zh": "任务",
+    "es": "Tareas",
+    "ar": "المهام",
+    "pt": "Tarefas",
+    "id": "Tugas",
+    "fr": "Tâches",
+    "ja": "タスク",
+    "de": "Aufgaben"
+  },
+  "Пресетов нет — добавь первый": {
+    "en": "No presets — add the first one",
+    "zh": "没有预设——添加第一个",
+    "es": "Sin preajustes: añade el primero",
+    "ar": "لا توجد إعدادات مسبقة — أضف أولها",
+    "pt": "Sem predefinições — adicione a primeira",
+    "id": "Belum ada preset — tambahkan yang pertama",
+    "fr": "Aucun préréglage — ajoutez le premier",
+    "ja": "プリセットがありません — 最初の1つを追加",
+    "de": "Keine Voreinstellungen – füge die erste hinzu"
+  },
+  "Целей по темам нет": {
+    "en": "No topic goals yet",
+    "zh": "还没有主题目标",
+    "es": "Aún no hay objetivos por tema",
+    "ar": "لا توجد أهداف للمواضيع بعد",
+    "pt": "Ainda sem metas por tópico",
+    "id": "Belum ada target per topik",
+    "fr": "Aucun objectif par sujet",
+    "ja": "トピック別の目標はまだありません",
+    "de": "Noch keine Themenziele"
+  },
+  "Закончить серию": {
+    "en": "End streak",
+    "zh": "结束连续记录",
+    "es": "Terminar la racha",
+    "ar": "إنهاء السلسلة",
+    "pt": "Encerrar a sequência",
+    "id": "Akhiri rangkaian",
+    "fr": "Terminer la série",
+    "ja": "連続記録を終了",
+    "de": "Serie beenden"
+  },
+  "Закончить?": {
+    "en": "End it?",
+    "zh": "结束？",
+    "es": "¿Terminar?",
+    "ar": "إنهاء؟",
+    "pt": "Encerrar?",
+    "id": "Akhiri?",
+    "fr": "Terminer ?",
+    "ja": "終了？",
+    "de": "Beenden?"
+  },
+  "День": {
+    "en": "Day",
+    "zh": "日程",
+    "es": "Día",
+    "ar": "اليوم",
+    "pt": "Dia",
+    "id": "Hari",
+    "fr": "Journée",
+    "ja": "デイ",
+    "de": "Tag"
+  },
+  "Дни": {
+    "en": "Days",
+    "zh": "日程",
+    "es": "Días",
+    "ar": "الأيام",
+    "pt": "Dias",
+    "id": "Hari",
+    "fr": "Journées",
+    "ja": "デイ",
+    "de": "Tage"
+  },
+  "У каждого дня свой набор задач «Каждый день». Если дней несколько, первое открытие LumiTime за сутки спросит, какой сегодня.": {
+    "en": "Each day has its own set of daily tasks. With several days, the first time you open LumiTime each day it asks which one today is.",
+    "zh": "每个日程有各自的每日任务。有多个日程时，每天第一次打开 LumiTime 会询问今天是哪一种。",
+    "es": "Cada día tiene su propio conjunto de tareas diarias. Si hay varios días, la primera vez que abras LumiTime cada jornada te preguntará cuál es hoy.",
+    "ar": "لكل يوم مجموعته الخاصة من المهام اليومية. عند وجود عدة أيام، يسألك LumiTime عند أول فتح له كل يوم أيّها هو اليوم.",
+    "pt": "Cada dia tem o seu próprio conjunto de tarefas diárias. Com vários dias, a primeira abertura do LumiTime a cada dia pergunta qual é o de hoje.",
+    "id": "Setiap hari punya kumpulan tugas hariannya sendiri. Jika ada beberapa hari, saat LumiTime dibuka pertama kali setiap hari akan ditanya hari yang mana hari ini.",
+    "fr": "Chaque journée a son propre ensemble de tâches quotidiennes. Avec plusieurs journées, la première ouverture de LumiTime chaque jour demande laquelle c'est aujourd'hui.",
+    "ja": "デイごとに毎日のタスクの組み合わせを持てます。デイが複数ある場合、その日 LumiTime を最初に開いたときに今日がどれかを尋ねます。",
+    "de": "Jeder Tag hat seinen eigenen Satz täglicher Aufgaben. Gibt es mehrere Tage, fragt LumiTime beim ersten Öffnen am Tag, welcher heute ist."
+  },
+  "На этот день задач нет": {
+    "en": "No tasks for this day",
+    "zh": "今天没有任务",
+    "es": "No hay tareas para este día",
+    "ar": "لا توجد مهام لهذا اليوم",
+    "pt": "Sem tarefas para este dia",
+    "id": "Tidak ada tugas untuk hari ini",
+    "fr": "Aucune tâche pour cette journée",
+    "ja": "このデイのタスクはありません",
+    "de": "Keine Aufgaben für diesen Tag"
+  },
+  "Новый день — Enter": {
+    "en": "New day — Enter",
+    "zh": "新日程 — 回车",
+    "es": "Nuevo día — Intro",
+    "ar": "يوم جديد — Enter",
+    "pt": "Novo dia — Enter",
+    "id": "Hari baru — Enter",
+    "fr": "Nouvelle journée — Entrée",
+    "ja": "新しいデイ — Enter",
+    "de": "Neuer Tag — Enter"
+  },
+  "Новый день": {
+    "en": "New day",
+    "zh": "新日程",
+    "es": "Nuevo día",
+    "ar": "يوم جديد",
+    "pt": "Novo dia",
+    "id": "Hari baru",
+    "fr": "Nouvelle journée",
+    "ja": "新しいデイ",
+    "de": "Neuer Tag"
+  },
+  "Последний день удалить нельзя": {
+    "en": "The last day can't be deleted",
+    "zh": "不能删除最后一个日程",
+    "es": "No se puede borrar el último día",
+    "ar": "لا يمكن حذف اليوم الأخير",
+    "pt": "O último dia não pode ser apagado",
+    "id": "Hari terakhir tidak bisa dihapus",
+    "fr": "La dernière journée ne peut pas être supprimée",
+    "ja": "最後のデイは削除できません",
+    "de": "Der letzte Tag kann nicht gelöscht werden"
+  },
+  "Удалить день (нажми дважды)": {
+    "en": "Delete day (press twice)",
+    "zh": "删除日程（按两次）",
+    "es": "Borrar día (pulsa dos veces)",
+    "ar": "حذف اليوم (اضغط مرتين)",
+    "pt": "Apagar dia (clique duas vezes)",
+    "id": "Hapus hari (tekan dua kali)",
+    "fr": "Supprimer la journée (appuyez deux fois)",
+    "ja": "デイを削除（2回押す）",
+    "de": "Tag löschen (zweimal drücken)"
+  },
+  "Название дня": {
+    "en": "Day name",
+    "zh": "日程名称",
+    "es": "Nombre del día",
+    "ar": "اسم اليوم",
+    "pt": "Nome do dia",
+    "id": "Nama hari",
+    "fr": "Nom de la journée",
+    "ja": "デイの名前",
+    "de": "Name des Tages"
+  },
+  "В какие дни задача": {
+    "en": "Days this task belongs to",
+    "zh": "任务所属的日程",
+    "es": "Días a los que pertenece la tarea",
+    "ar": "الأيام التي تنتمي إليها المهمة",
+    "pt": "Dias a que a tarefa pertence",
+    "id": "Hari tempat tugas ini berlaku",
+    "fr": "Journées auxquelles la tâche appartient",
+    "ja": "このタスクが属するデイ",
+    "de": "Tage, zu denen die Aufgabe gehört"
+  },
+  "Сменить день": {
+    "en": "Change day",
+    "zh": "更换日程",
+    "es": "Cambiar de día",
+    "ar": "تغيير اليوم",
+    "pt": "Mudar o dia",
+    "id": "Ganti hari",
+    "fr": "Changer de journée",
+    "ja": "デイを変更",
+    "de": "Tag wechseln"
+  },
+  "Какой сегодня день?": {
+    "en": "What kind of day is today?",
+    "zh": "今天是哪种日程？",
+    "es": "¿Qué día es hoy?",
+    "ar": "أي يوم هو اليوم؟",
+    "pt": "Que dia é hoje?",
+    "id": "Hari apa hari ini?",
+    "fr": "Quelle journée aujourd'hui ?",
+    "ja": "今日はどのデイ？",
+    "de": "Welcher Tag ist heute?"
   }
 }

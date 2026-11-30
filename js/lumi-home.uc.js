@@ -12,6 +12,8 @@
 // Не выгружать вообще: флажок luminoctis.home.never-unload (и режим окна «Обои»).
 // Старт: каждое обычное окно (первое с восстановленной сессией, Ctrl+N) выбирает Home, а все остальные вкладки выгружены (startup() ниже).
 (() => {
+  if (ChromeUtils.importESModule(Components.stack.filename.replace(/[^/]*$/, "lumi-paths.sys.mjs")).isLittleWindow(window)) return; // Little Zen: мод в нём ничего не делает
+  if (!window.gBrowser) return; // окно без вкладок (всплывающее без панели): сюда нельзя падать — fx-autoconfig навсегда отключит скрипт для всех следующих окон
   const { jsUrl, pageUrl } = ChromeUtils.importESModule(Components.stack.filename.replace(/[^/]*$/, "lumi-paths.sys.mjs"));
   const { windowMode } = ChromeUtils.importESModule(jsUrl("lumi-palette.sys.mjs"));
   const URL = pageUrl("home/home.html");

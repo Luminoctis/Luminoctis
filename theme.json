@@ -7,7 +7,7 @@
   "readme": "README.md",
   "image": "",
   "author": "Laith",
-  "version": "1.0.3",
+  "version": "1.1.0.a",
   "tags": [
     "tokyo-night",
     "compact",
@@ -37,15 +37,6 @@
         "chrome://browser/content/browser.xhtml"
       ],
       "name": "lumi-compact"
-    },
-    "js/lumi-debug.sys.mjs": {
-      "name": "lumi-debug"
-    },
-    "js/lumi-debug.uc.js": {
-      "include": [
-        "chrome://browser/content/browser.xhtml"
-      ],
-      "name": "lumi-debug"
     },
     "js/lumi-download-tab.uc.js": {
       "include": [
@@ -154,6 +145,12 @@
     },
     "js/lumi-strict.sys.mjs": {
       "name": "lumi-strict"
+    },
+    "js/lumi-sync.sys.mjs": {
+      "name": "lumi-sync"
+    },
+    "js/lumi-drive.sys.mjs": {
+      "name": "lumi-drive"
     },
     "js/lumi-site-blur.uc.js": {
       "include": [

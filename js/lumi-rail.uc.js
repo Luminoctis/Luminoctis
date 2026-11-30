@@ -4,6 +4,9 @@
 // ==/UserScript==
 
 (() => {
+  const { jsUrl: palUrl, isLittleWindow } = ChromeUtils.importESModule(Components.stack.filename.replace(/[^/]*$/, "lumi-paths.sys.mjs"));
+  if (isLittleWindow(window)) { ChromeUtils.importESModule(palUrl("lumi-palette.sys.mjs")).watch(document, { glass: true }); return; } // Little Zen: только цвета и стекло, раскладка родная
+  if (!window.gBrowser) return; // окно без вкладок (всплывающее без панели): сюда нельзя падать — fx-autoconfig навсегда отключит скрипт для всех следующих окон
   const { t } = ChromeUtils.importESModule(Components.stack.filename.replace(/[^/]*$/, "lumi-i18n.sys.mjs"));
   const { jsUrl, pageUrl } = ChromeUtils.importESModule(Components.stack.filename.replace(/[^/]*$/, "lumi-paths.sys.mjs"));
   // палитра — сразу, до отрисовки окна (скрипт идёт на DOMContentLoaded): без вспышки цветов Tokyo Night
@@ -72,7 +75,20 @@
   // (Luminoctis\settings → профиль chrome\resources\luminoctis, адрес даёт fx-autoconfig), раздел — в её адресе (#sidebar).
   // Панель грузится при первом открытии, потом только прячется: раздел и прокрутка остаются как были.
   const SETTINGS_URL = pageUrl("settings/settings.html");
-  let settings;
+  let settings, scrim, closeTimer, closing = false;
+  // Клик мимо панели настроек закрывает её. Над сайтом (remote <browser>) событий до окна не доходит — там прозрачная подложка #lumi-settings-scrim;
+  // всё остальное (рейка, полоса вкладок, адресная строка) ловит перехват mousedown на окне. Само нажатие и следующий за ним click глотаем:
+  // клик по «L» только закрывает панель, а не открывает её снова. Всплывающие меню/панели и идущая запись сочетания — не «мимо».
+  const outside = event => {
+    if (!settings || settings.hidden || closing) return;
+    if (event.target.ownerDocument != document || event.target.closest?.("#lumi-settings, menupopup, panel, tooltip") || settings.firstChild.contentWindow?.lumiBusy?.()) return;
+    event.preventDefault(); event.stopPropagation();
+    const eat = e => { e.preventDefault(); e.stopPropagation(); };
+    for (const type of ["click", "auxclick", "contextmenu"]) window.addEventListener(type, eat, { capture: true, once: true });
+    setTimeout(() => { for (const type of ["click", "auxclick", "contextmenu"]) window.removeEventListener(type, eat, true); }, 400);
+    luminoctis.closeSettings(true);
+  };
+  const hideSettings = () => { closing = false; if (settings) settings.hidden = true; if (scrim) scrim.hidden = true; };
   const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches; // «уменьшить анимацию» — общая для рейки и полосы
   // Заглушка вместо пустой/дефолтной/битой иконки сайта (вкладка ещё грузится, у сайта нет значка): аккуратная точка цвета текста.
   // В img ставится прозрачный пиксель, а саму точку рисует CSS (img[lumi-dot], chrome.css раздел 6) — context-fill у data:-картинок не работает.
@@ -90,6 +106,7 @@
   window.luminoctis = {
     // tab — раздел (sidebar, look, tabs…)
     openSettings(tab) {
+      clearTimeout(closeTimer); closing = false; // открыли снова, пока шёл глитч закрытия
       const hash = tab && "#" + tab;
       if (!settings) {
         settings = h("div", "", { id: "lumi-settings" });
@@ -98,6 +115,9 @@
         tab ||= Services.prefs.getStringPref("luminoctis.settings.tab", "look"); // последний открытый раздел (пишет страница)
         settings.append(h("iframe", "", { src: SETTINGS_URL + (hash || "#" + tab) }));
         document.getElementById("lumi-rail").before(settings); // до рейки: раскрытые плееры рисуются поверх панели
+        scrim = h("div", "", { id: "lumi-settings-scrim" });
+        settings.before(scrim);
+        window.addEventListener("mousedown", outside, true);
       } else {
         // полный адрес: короткий «#раздел» браузер достроил бы от адреса окна (browser.xhtml), а не страницы
         const page = settings.firstChild.contentWindow;
@@ -108,15 +128,22 @@
         }
         settings.hidden = false;
       }
+      scrim.hidden = false;
       settings.firstChild.focus(); // чтобы Esc сразу закрывал
     },
-    closeSettings() {
-      if (settings) settings.hidden = true;
+    // fx — закрытие пользователем (Esc, клик мимо): глитч со звуком, как при запуске, панель прячется внутри него; по выключателю глитча
+    closeSettings(fx = false) {
+      if (!settings || settings.hidden || closing) return;
+      const G = window.lumiGlitch;
+      if (!fx || !G || !Services.prefs.getBoolPref("luminoctis.look.startup-glitch", true) || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return hideSettings();
+      closing = true;
+      G.run(300);
+      closeTimer = setTimeout(hideSettings, 100);
     },
     // закрепы — для панели настроек и самопроверок (dev\check-pins.js)
     openTime, // LumiTime целиком — вкладкой (панель: settings|stats|journal|day)
     pins: pinTabs, addPin, pinTab, movePin, unpin, showPin, hidePin, migratePins, unloadIdleTabs, isKept, setKept,
-    unload, unloadShortcut, gap, clearGap, shiftOf, calm, setIcon, DOT, pinStartURL, debugBadge,
+    unload, unloadShortcut, gap, clearGap, shiftOf, calm, setIcon, DOT, pinStartURL,
     get dragPin() { return dragPin; }, // закреп, который сейчас тащат с рейки (полоса вкладок принимает его бросок)
   };
 
@@ -158,6 +185,22 @@
     const logo = labeled(h("button", "", { id: "lumi-logo", textContent: incognito ? "" : "L" }), incognito ? t("Главная Luminoctis — инкогнито") : t("Главная Luminoctis"));
     if (incognito) logo.append(h("span", "lumi-incognito"));
     logo.addEventListener("click", () => window.lumiHome?.toggle());
+    { // синхронизация идёт — по контуру подложки «L» бежит линия акцента (chrome.css). Появляется с задержкой: очень короткая синхронизация не мигает
+      const STATE = "luminoctis.sync.state";
+      let later = 0;
+      const mark = () => {
+        clearTimeout(later);
+        if (Services.prefs.getStringPref(STATE, "") == "busy") later = setTimeout(() => logo.setAttribute("lumi-syncing", ""), 350);
+        else logo.removeAttribute("lumi-syncing");
+      };
+      const NS = "http://www.w3.org/2000/svg", edge = document.createElementNS(NS, "svg");
+      edge.setAttribute("class", "lumi-sync-edge"); edge.setAttribute("viewBox", "0 0 40 40");
+      for (const c of ["track", "tail", "glow", "head"]) { const p = document.createElementNS(NS, "path"); p.setAttribute("class", c); p.setAttribute("pathLength", "100"); edge.append(p); }
+      logo.append(edge);
+      Services.prefs.addObserver(STATE, mark);
+      window.addEventListener("unload", () => { clearTimeout(later); Services.prefs.removeObserver(STATE, mark); }, { once: true });
+      mark();
+    }
 
     const pins = h("div", "", { id: "lumi-pins" });
     const players = h("div", "", { id: "lumi-players" });
@@ -827,12 +870,6 @@
   // Первое число в круглых скобках — «(3) Discord», «Inbox (12) — почта». Нет числа, но заголовок сменился, пока закреп не был выбран
   // (родной атрибут titlechanged, Firefox снимает его при выборе) — точка. Закреп открыт — значка нет. Рост числа / появление точки — пульсация.
   const badgeSeen = new WeakMap(); // вкладка -> { n, dot } на прошлой отрисовке
-  const badgeDebug = new WeakMap(); // окно отладки (lumi-debug.uc.js): вкладка -> { n, dot } вместо настоящих; null в debugBadge снимает
-  function debugBadge(tab, spec) {
-    spec ? badgeDebug.set(tab, spec) : badgeDebug.delete(tab);
-    const btn = pinButtons.get(tab);
-    if (btn) updateBadge(btn, tab);
-  }
   // Плеер (YouTube Music и т.п.) меняет заголовок на каждый трек — точку не ставим, пока вкладка играет и ещё 2 минуты после звука.
   const SOUND_GRACE = 2 * 60000, soundAt = new WeakMap(), soundTitle = new WeakSet();
   window.addEventListener("TabAttrModified", event => event.detail?.changed?.includes("soundplaying") && soundAt.set(event.target, Date.now()));
@@ -841,10 +878,9 @@
     return Date.now() - (soundAt.get(tab) ?? 0) < SOUND_GRACE;
   };
   function updateBadge(btn, tab) {
-    const fake = badgeDebug.get(tab), quiet = !fake && isQuiet(tab);
-    let n = fake ? fake.n | 0 : quiet ? 0 : +(/\((\d+)\)/.exec(tab.label || "")?.[1] ?? 0), dot = false;
-    if (fake) dot = !n && !!fake.dot;
-    else if (!quiet && !n && tab.hasAttribute("titlechanged")) {
+    const quiet = isQuiet(tab);
+    let n = quiet ? 0 : +(/\((\d+)\)/.exec(tab.label || "")?.[1] ?? 0), dot = false;
+    if (!quiet && !n && tab.hasAttribute("titlechanged")) {
       if (recentSound(tab)) soundTitle.add(tab); // заголовок сменился под звук — это не сообщение, даже когда грейс кончится
       dot = !soundTitle.has(tab);
     } else if (!tab.hasAttribute("titlechanged")) soundTitle.delete(tab);
@@ -1058,7 +1094,7 @@
   }
   function openMini(tile) {
     if (mini) return;
-    if (shown) hidePin();
+    // окошко закрепа не закрываем: мини-окно ложится поверх него (chrome.css, z-index выше панели и ручки закрепа)
     const backdrop = h("div", "", { id: "lumi-time-backdrop" }), frame = h("div", "", { id: "lumi-time-frame" });
     frame.setAttribute("role", "dialog");
     frame.setAttribute("aria-label", t("Таймер LumiTime"));
@@ -1251,11 +1287,11 @@
   }
   async function syncVolume(tile) {
     const slider = tile.querySelector(".lumi-player-vol");
-    if (!tile.tab || !slider || slider.matches(":active")) return;
+    if (!tile.tab || !slider || slider.matches(":active") || Date.now() - (tile.volSet ?? 0) < 1500) return;
     const found = (await askMedia(tile.tab, "get")).filter(Boolean);
     const volume = (found.find(m => m.playing) ?? found[0])?.volume;
     slider.disabled = volume == null;
-    if (volume != null && !slider.matches(":active")) slider.value = volume;
+    if (volume != null && !slider.matches(":active") && Date.now() - (tile.volSet ?? 0) >= 1500) slider.value = volume;
   }
 
   function playerTile({ card, title, artist, icon, playing, noPrev, noNext }) {
@@ -1285,7 +1321,17 @@
     tile.tab = cardTab(title, artist);
     const vol = h("input", "lumi-player-vol", { type: "range", min: 0, max: 1, step: 0.01, value: 1, disabled: true });
     labeled(vol, t("Громкость сайта"));
-    vol.addEventListener("input", () => tile.tab && askMedia(tile.tab, "set", +vol.value));
+    // при перетаскивании — не чаще раза в кадр, только последнее значение (без очереди); итог после отпускания (change) — с удержанием
+    let frame = 0;
+    vol.addEventListener("input", () => {
+      tile.volSet = Date.now();
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; tile.tab && askMedia(tile.tab, "set", { v: +vol.value, drag: true }); });
+    });
+    vol.addEventListener("change", () => {
+      cancelAnimationFrame(frame); frame = 0;
+      tile.volSet = Date.now();
+      tile.tab && askMedia(tile.tab, "set", +vol.value);
+    });
     tile.append(
       cover,
       text,

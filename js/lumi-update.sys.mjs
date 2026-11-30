@@ -10,6 +10,7 @@
 // attempt (версия, до которой начали обновляться), failed (версия, до которой обновление упало: сама при запуске больше не ставится, кнопка работает).
 import { setTimeout, setInterval } from "resource://gre/modules/Timer.sys.mjs";
 import { PrivateBrowsingUtils } from "resource://gre/modules/PrivateBrowsingUtils.sys.mjs";
+import { isLittleWindow } from "./lumi-paths.sys.mjs";
 const { t, lang } = ChromeUtils.importESModule(new URL("lumi-i18n.sys.mjs", import.meta.url).href);
 
 const P = "luminoctis.update.";
@@ -37,8 +38,8 @@ export async function installedVersion() {
   try { return (await IOUtils.readJSON(STATE())).version || null; } catch { return null; }
 }
 
-// "0.4.1" > "0.4.0"; нечисловые хвосты считаем нулём
-const parts = v => v.split(".").map(n => parseInt(n) || 0);
+// "0.4.1" > "0.4.0"; буквенная часть — локальная сборка до релиза: "1.0.4.a" новее "1.0.3", но старше "1.0.4"
+const parts = v => v.split(".").map(n => (/^\d+$/.test(n) ? +n : -1));
 const newer = (a, b) => {
   const x = parts(a), y = parts(b);
   for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) != (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
@@ -206,7 +207,14 @@ async function run() {
   const ps = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
   ps.init(file(exe));
   ps.runw(false, args, args.length); // не ждём: скрипт сам дождётся выхода Zen
-  Services.startup.quit(Ci.nsIAppStartup.eAttemptQuit);
+  await quitApp();
+}
+
+// Выход сам Zen при обновлении/«Перезапустить» шлёт прямым quit без quit-application-requested — поэтому синхронизация перед выходом здесь, не в наблюдателе. Любая неудача — выходим сразу.
+export const hooks = { quit: () => Services.startup.quit(Ci.nsIAppStartup.eAttemptQuit) }; // подмена — только в проверках
+export async function quitApp() {
+  try { await ChromeUtils.importESModule(new URL("lumi-sync.sys.mjs", import.meta.url).href).syncBeforeQuit("update"); } catch (e) { console.warn("Luminoctis update: sync before quit skipped:", e); }
+  hooks.quit();
 }
 
 // Запуск браузера: проверка и, если есть новая версия, сразу установка. Тихо при любой неудаче (нет сети, лимит GitHub, нет установки).
@@ -243,7 +251,7 @@ installedVersion().then(have => {
 // Один раз за запуск приложения: ждём первое обычное (не приватное) окно с восстановленной сессией и ещё немного, чтобы не мешать старту
 const normalWindow = () => {
   const w = Services.wm.getMostRecentWindow("navigator:browser");
-  return w && !w.closed && w.gBrowserInit?.delayedStartupFinished && !PrivateBrowsingUtils.isWindowPrivate(w);
+  return w && !w.closed && w.gBrowserInit?.delayedStartupFinished && !PrivateBrowsingUtils.isWindowPrivate(w) && !isLittleWindow(w);
 };
 (async () => {
   try { await ChromeUtils.importESModule("resource:///modules/sessionstore/SessionStore.sys.mjs").SessionStore.promiseAllWindowsRestored; } catch {}

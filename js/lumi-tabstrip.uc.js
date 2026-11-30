@@ -4,6 +4,7 @@
 // ==/UserScript==
 
 (() => {
+  if (ChromeUtils.importESModule(Components.stack.filename.replace(/[^/]*$/, "lumi-paths.sys.mjs")).isLittleWindow(window)) return; // Little Zen: мод в нём ничего не делает
 
 // Новые вкладки (Ctrl+T, «+») должны вставать в конец. Zen при zen.view.show-newtab-button-top (по умолчанию true — «+» вверху
 // родного списка) вставляет их в НАЧАЛО обычных вкладок (Tabbrowser::addTab при атрибуте zen-newtab у адресной строки),
@@ -62,6 +63,8 @@ UC_API.Windows.waitWindowLoading(window).then(() => {
   };
   // Кнопки вкладки: «×» (закрыть) всегда, «−» (выгрузить; выбранную — после перехода на Home) слева от неё, только если вкладку можно выгрузить
   // (about:-страницы, кроме about:blank; нет процесса)
+  const UNLOAD_BTN = "luminoctis.tabs.unload-button";
+  const showUnload = () => Services.prefs.getBoolPref(UNLOAD_BTN, true);
   const unloadable = tab => {
     if (tab.hasAttribute("pending")) return false;
     const b = tab.linkedBrowser, uri = b?.currentURI;
@@ -81,7 +84,7 @@ UC_API.Windows.waitWindowLoading(window).then(() => {
     if (item.getAttribute("title") != title) title == null ? item.removeAttribute("title") : item.setAttribute("title", title);
     item.toggleAttribute("selected", tab.selected || !!glance?.selected); // пока открыт Glance, выбрана его вкладка — подсвечиваем родителя
     item.toggleAttribute("multiselected", tab.multiselected || (tab.selected && gBrowser.multiSelectedTabsCount > 0)); // Ctrl/Shift+клик
-    item.toggleAttribute("unloadable", unloadable(tab));
+    item.toggleAttribute("unloadable", showUnload() && unloadable(tab)); // «−» выключает luminoctis.tabs.unload-button (шорткат и ПКМ работают и так)
     item.toggleAttribute("square", tab.pinned); // закреплённые вкладки пространства — квадратики
     for (const attr of ["pending", "soundplaying", "muted", "busy"]) {
       item.toggleAttribute(attr, tab.hasAttribute(attr));
@@ -97,6 +100,13 @@ UC_API.Windows.waitWindowLoading(window).then(() => {
     let root = null;
     for (let g = tab?.group; g; g = g.group) if (g.tagName == "zen-folder") root = g;
     return root;
+  };
+  // У вкладки два признака пространства: контейнер (zen-workspace, где она лежит) и атрибут zen-workspace-id. Выбор вкладки (Zen: onBeforeTabSelect) смотрит на атрибут,
+  // а gBrowser.moveTabTo/Before/After и перенос на уровне DOM меняют только контейнер — вкладка остаётся «приписанной» к прежнему пространству и клик уводит туда.
+  // Лечим: видимая вкладка берёт атрибут контейнера (заодно чинит «разорванные» вкладки из старых сессий).
+  const healWorkspace = tab => {
+    const id = tab.closest("zen-workspace")?.id;
+    if (id && !tab.hasAttribute("zen-essential") && !tab.hasAttribute("zen-glance-tab") && tab.getAttribute("zen-workspace-id") != id) tab.setAttribute("zen-workspace-id", id);
   };
   const stripTabs = () => gBrowser.visibleTabs.filter(tab => !tab.hasAttribute("zen-essential") && !tab.hasAttribute("lumi-home") && !tab.hasAttribute("lumi-time-full") && !tab.hasAttribute("zen-empty-tab") && !tab.hasAttribute("zen-glance-tab") && !dying.has(tab) && !folderOf(tab));
   // Split View Zen: вкладки tab-group[split-view-group] (2 и больше) — в полосе одна плитка .lumi-split, внутри неё — обычные вкладки-половины
@@ -243,10 +253,11 @@ UC_API.Windows.waitWindowLoading(window).then(() => {
   let away = null; // единственную вкладку окна тянут: окно свёрнуто на время drag, тут его место и вид (collapseWindow / dragEnd)
   let landing = null; // брошенная вкладка: откуда садиться на место, когда ряд пересоберётся (render)
   const liveItems = () => [...row.children].filter(el => !el.hasAttribute("closing"));
+  const clearDragMarks = () => row.querySelectorAll("[dragging], [follow]").forEach(el => (el.removeAttribute("dragging"), el.removeAttribute("follow")));
   function releaseGap(instant) {
     gapPending = false;
     luminoctis.clearGap([...row.children], instant);
-    row.querySelectorAll("[dragging], [follow]").forEach(el => (el.removeAttribute("dragging"), el.removeAttribute("follow")));
+    clearDragMarks();
   }
   let dragOpened = false, panelGapPending = false; // список папки раскрыт наведением с вкладкой; строки списка ещё раздвинуты после броска
   let releasePanelGap = () => {};
@@ -256,6 +267,7 @@ UC_API.Windows.waitWindowLoading(window).then(() => {
     queued = false;
     const entries = stripEntries(), tabs = entries.filter(el => !el.isZenFolder);
     const hoverCard = window.lumiHover?.enabled() ?? true;
+    gBrowser.visibleTabs.forEach(healWorkspace);
     tabs.forEach(tab => splitOf(tab) ? updateTile(tileFor(splitOf(tab)), splitOf(tab), hoverCard) : update(itemFor(tab), tab, hoverCard));
     entries.filter(el => el.isZenFolder).forEach(folder => updateChip(chipFor(folder)));
     const wanted = entries.map(entryItem);
@@ -273,6 +285,7 @@ UC_API.Windows.waitWindowLoading(window).then(() => {
     strip.style.setProperty("--lumi-tabs-w", `${full}px`);
     strip.style.setProperty("--lumi-tabs-shrink", full ? entries.filter(el => el.isZenFolder || splitOf(el) || !el.pinned).reduce((w, el) => w + baseOf(el), 0) / full : 1);
     if (gapPending) releaseGap(true);
+    else if (!dragged) clearDragMarks(); // вкладку тянули в другое пространство: её элемент всё это время был вне ряда, и dragend/releaseGap его метки [dragging][follow] (pointer-events:none) не сняли
     if (landing) { // брошенная вкладка садится на место из того, где её отпустили (FLIP: сдвиг назад → плавно в ноль)
       const { el, x, t } = landing, d = x - el.getBoundingClientRect().left;
       landing = null;
@@ -308,7 +321,10 @@ UC_API.Windows.waitWindowLoading(window).then(() => {
   // если в обоих пространствах выбрана общая пустая вкладка Zen (так сразу после запуска). Родной хук смены — этот.
   gZenWorkspaces.addChangeListeners(schedule);
   Services.prefs.addObserver("luminoctis.tabs.hover-memory", schedule);
-  window.addEventListener("unload", () => Services.prefs.removeObserver("luminoctis.tabs.hover-memory", schedule), { once: true });
+  const unloadBtnPref = () => { document.documentElement.toggleAttribute("lumi-no-unload-btn", !showUnload()); schedule(); }; // атрибут прячет «−» в строках папки
+  unloadBtnPref();
+  Services.prefs.addObserver(UNLOAD_BTN, unloadBtnPref);
+  window.addEventListener("unload", () => { Services.prefs.removeObserver("luminoctis.tabs.hover-memory", schedule); Services.prefs.removeObserver(UNLOAD_BTN, unloadBtnPref); }, { once: true });
   // закрытая вкладка ещё в gBrowser.visibleTabs во время своего TabClose — перерисовываем после её ухода
   window.addEventListener("TabClose", event => {
     fly(event.target);
@@ -516,6 +532,7 @@ UC_API.Windows.waitWindowLoading(window).then(() => {
     else if (event.ctrlKey || event.metaKey) toggleSelect(tab);
     else if (event.shiftKey) selectRange(tab);
     else {
+      healWorkspace(tab);
       gBrowser.clearMultiSelectedTabs();
       gBrowser.selectedTab = tab;
     }
@@ -848,6 +865,13 @@ UC_API.Windows.waitWindowLoading(window).then(() => {
     const into = folderTarget(event);
     clearTarget();
     endHover();
+    // вкладка из другого пространства (Zen переключился при наведении на рейку): у неё два признака — контейнер и атрибут; атрибут правим сами (moveTabToWorkspace пропускает вкладку, которую контейнер уже содержит)
+    const wsId = gZenWorkspaces.activeWorkspace;
+    for (const t of dragSet) {
+      if (!wsId || t.hasAttribute("zen-essential") || t.isZenFolder || t.getAttribute("zen-workspace-id") == wsId) continue;
+      if (t.closest("[zen-workspace-id]:not(tab)")?.getAttribute("zen-workspace-id") != wsId) try { gZenWorkspaces.moveTabToWorkspace(t, wsId); } catch (e) { console.error(e); }
+      t.setAttribute("zen-workspace-id", wsId);
+    }
     if (track?.follow && !into && track.attached) { const el = entryItem(dragged); landing = { el, x: el.getBoundingClientRect().left, t: Date.now() }; }
     if (into) {
       const tabs = dragSet;
@@ -935,7 +959,7 @@ UC_API.Windows.waitWindowLoading(window).then(() => {
     dragGhost?.remove();
     dragGhost = null;
     if (!gapPending) releaseGap(false); // отмена или ушли за пределы окна
-    else row.querySelectorAll("[dragging], [follow]").forEach(el => (el.removeAttribute("dragging"), el.removeAttribute("follow")));
+    else clearDragMarks();
     fList.querySelectorAll("[dragging]").forEach(el => el.removeAttribute("dragging"));
     endHover();
     if (!panelGapPending) releasePanelGap(false);

@@ -15,7 +15,7 @@ const { t } = ChromeUtils.importESModule(new URL("lumi-i18n.sys.mjs", import.met
   if (!state.exists() && !Services.prefs.getBoolPref("luminoctis.prefs.seeded", false)) {
     const set = {
       "zen.workspaces.separate-essentials": false, "zen.view.use-single-toolbar": false,
-      "zen.view.compact.enable-at-startup": true, "zen.view.compact.hide-toolbar": true, "zen.view.compact.hide-tabbar": false,
+      "zen.view.compact.hide-tabbar": false,
       "zen.view.sidebar-expanded": true, "zen.view.show-newtab-button-top": false,
       "browser.download.autohideButton": false, "browser.urlbar.scotchBonnet.enableOverride": true,
       "browser.urlbar.unifiedSearchButton.always": true,

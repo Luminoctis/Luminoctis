@@ -5,6 +5,7 @@
 
 // Пишет те же файлы досок, что Home (home/notes-md.mjs + home/store.js); открытая Home перечитывает доски по уведомлению.
 (() => {
+  if (ChromeUtils.importESModule(Components.stack.filename.replace(/[^/]*$/, "lumi-paths.sys.mjs")).isLittleWindow(window)) return; // Little Zen: мод в нём ничего не делает
   if (PrivateBrowsingUtils.isWindowPrivate(window)) return; // в инкогнито LumiNotes нет
   const { pageUrl } = ChromeUtils.importESModule(Components.stack.filename.replace(/[^/]*$/, "lumi-paths.sys.mjs"));
   const { t } = ChromeUtils.importESModule(Components.stack.filename.replace(/[^/]*$/, "lumi-i18n.sys.mjs"));

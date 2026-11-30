@@ -13,6 +13,7 @@
 // Вкладка со своей страницей (ссылка-загрузка внутри сайта) под условие не подпадает.
 // Закреп так не закрываем, только забываем адрес (иначе выгрузка + выбор скачали бы файл заново). Связь «загрузка → вкладка» нужна потому, что у загрузки вкладки нет, а адрес после редиректа другой.
 (() => {
+  if (ChromeUtils.importESModule(Components.stack.filename.replace(/[^/]*$/, "lumi-paths.sys.mjs")).isLittleWindow(window)) return; // Little Zen: мод в нём ничего не делает
   const { Downloads } = ChromeUtils.importESModule("resource://gre/modules/Downloads.sys.mjs");
   const norm = u => { try { return Services.io.newURI(u).specIgnoringRef; } catch { return null; } };
   const prevOf = new WeakMap(); // вкладка → с какой на неё перешли

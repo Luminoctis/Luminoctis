@@ -17,6 +17,7 @@
 // включён pref luminoctis.look.site-blur (скрытый, по умолчанию true), окно в стекле, не DOM-fullscreen, нет prefers-reduced-transparency, включён
 // gfx.webrender.svg-filter-effects (иначе страница с фильтром пропадает целиком). Home и большой LumiTime (chrome-страницы) размываются так же, как сайты.
 UC_API.Windows.waitWindowLoading(window).then(() => {
+  if (ChromeUtils.importESModule(Components.stack.filename.replace(/[^/]*$/, "lumi-paths.sys.mjs")).isLittleWindow(window)) return; // Little Zen: мод в нём ничего не делает
   const NS = "http://www.w3.org/2000/svg", PREF = "luminoctis.look.site-blur", SVG_PREF = "gfx.webrender.svg-filter-effects", TRANSPARENT = "browser.tabs.allow_transparent_browser", RADIUS = 24;
   const root = document.documentElement, panels = document.getElementById("tabbrowser-tabpanels");
   const make = (tag, attrs = {}, ...kids) => {

@@ -1,4 +1,106 @@
 {
+  "1.1.0": {
+    "en": [
+      "Sync between computers through your Mozilla account: LumiNotes, LumiTime and all mod settings (Settings → About).",
+      "LumiNotes on your phone: open luminoctis.github.io and sign in with Google — your sheets sync through your own Google Drive. The QR code is in Settings → About.",
+      "LumiTime: day presets like \"Study day\" or \"Weekend\", each with its own daily tasks. Daily tasks are now checked right under each day on the statistics chart.",
+      "LumiTime: pauses count in statistics, numbers update live during a session, one comment per day (\"Add comment\"), an \"End streak\" button, and lists in settings can be reordered by dragging.",
+      "Mini player: the volume slider now matches the site's own slider on YouTube, YouTube Music and other music sites.",
+      "Little Zen windows get your theme and transparency.",
+      "Also: hide the \"−\" unload button on tabs, \"Manage Bookmarks\" in the shortcut menu, settings close with a click outside, less load on the graphics card.",
+      "Fixed: a tab dragged to another space could not be opened; Compacting no longer turns on after install; no empty tab strip in sign-in pop-up windows."
+    ],
+    "ru": [
+      "Синхронизация между компьютерами через аккаунт Mozilla: LumiNotes, LumiTime и все настройки мода (Настройки → О моде).",
+      "LumiNotes на телефоне: откройте luminoctis.github.io и войдите через Google — листы синхронизируются через ваш Google Диск. QR-код — в Настройках → О моде.",
+      "LumiTime: пресеты дня, например «Учебный день» или «Выходной», у каждого свои задачи «Каждый день». Отметки задач теперь прямо под днями на графике статистики.",
+      "LumiTime: паузы видны в статистике, цифры растут прямо во время цикла, один комментарий на день («Добавить комментарий»), кнопка «Закончить серию», списки в настройках можно перетаскивать.",
+      "Мини-плеер: громкость совпадает с ползунком самого сайта на YouTube, YouTube Music и других музыкальных сайтах.",
+      "Окна Little Zen получают тему и прозрачность мода.",
+      "А ещё: кнопку выгрузки «−» на вкладках можно скрыть, в меню ярлыка — «Управление закладками», настройки закрываются кликом мимо, меньше нагрузка на видеокарту.",
+      "Исправлено: вкладку, перетащенную в другое пространство, нельзя было открыть; Compacting больше не включается после установки; во всплывающих окнах входа нет пустой полосы вкладок."
+    ],
+    "zh": [
+      "通过 Mozilla 账户在多台电脑之间同步：LumiNotes、LumiTime 以及模组的全部设置（设置 → 关于）。",
+      "手机上的 LumiNotes：打开 luminoctis.github.io 并用 Google 登录，笔记会通过你自己的 Google 云端硬盘同步。二维码在 设置 → 关于。",
+      "LumiTime：新增“学习日”“周末”等日程预设，每个都有自己的每日任务。每日任务现在直接在统计图中每一天下方勾选。",
+      "LumiTime：暂停计入统计，专注过程中数字实时更新，每天一条备注（“添加备注”），新增“结束连续记录”按钮，设置中的列表可拖动排序。",
+      "迷你播放器：音量滑块现在与 YouTube、YouTube Music 等音乐网站自身的滑块保持一致。",
+      "Little Zen 窗口也会使用你的主题和透明效果。",
+      "另外：可以隐藏标签页上的“−”卸载按钮，快捷方式菜单中新增“管理书签”，点击外部即可关闭设置，显卡负载更低。",
+      "修复：拖到其他空间的标签页无法打开；安装后不再自动开启 Compacting；登录弹出窗口中不再出现空白标签栏。"
+    ],
+    "es": [
+      "Sincronización entre ordenadores con tu cuenta de Mozilla: LumiNotes, LumiTime y todos los ajustes del mod (Ajustes → Acerca de).",
+      "LumiNotes en tu móvil: abre luminoctis.github.io e inicia sesión con Google; tus hojas se sincronizan a través de tu propio Google Drive. El código QR está en Ajustes → Acerca de.",
+      "LumiTime: tipos de día como «Día de estudio» o «Fin de semana», cada uno con sus propias tareas diarias. Las tareas diarias se marcan ahora bajo cada día en el gráfico de estadísticas.",
+      "LumiTime: las pausas cuentan en las estadísticas, las cifras se actualizan en vivo durante una sesión, un comentario por día («Añadir comentario»), botón «Terminar racha» y listas de ajustes que se reordenan arrastrando.",
+      "Minirreproductor: el volumen coincide con el control del propio sitio en YouTube, YouTube Music y otros sitios de música.",
+      "Las ventanas de Little Zen usan tu tema y la transparencia.",
+      "Además: oculta el botón «−» de descargar pestaña, «Administrar marcadores» en el menú del acceso directo, los ajustes se cierran con un clic fuera y menos carga para la tarjeta gráfica.",
+      "Corregido: una pestaña arrastrada a otro espacio no se podía abrir; Compacting ya no se activa tras instalar; sin barra de pestañas vacía en las ventanas emergentes de inicio de sesión."
+    ],
+    "ar": [
+      "المزامنة بين الحواسيب عبر حساب Mozilla: ‏LumiNotes و‏LumiTime وكل إعدادات التعديل (الإعدادات ← حول).",
+      "‏LumiNotes على هاتفك: افتح luminoctis.github.io وسجّل الدخول بحساب Google، فتتزامن أوراقك عبر Google Drive الخاص بك. رمز QR في الإعدادات ← حول.",
+      "‏LumiTime: أنماط أيام مثل «يوم دراسة» أو «عطلة نهاية الأسبوع»، لكلٍّ منها مهامه اليومية. وتُحدَّد المهام اليومية الآن تحت كل يوم في مخطط الإحصاءات.",
+      "‏LumiTime: تُحتسب فترات الإيقاف المؤقت في الإحصاءات، وتتحدث الأرقام مباشرة أثناء الجلسة، وتعليق واحد لكل يوم («إضافة تعليق»)، وزر «إنهاء السلسلة»، ويمكن إعادة ترتيب القوائم في الإعدادات بالسحب.",
+      "المشغّل المصغّر: يطابق مستوى الصوت الآن شريط الموقع نفسه في YouTube وYouTube Music ومواقع الموسيقى الأخرى.",
+      "نوافذ Little Zen تأخذ سِمتك وشفافيتك.",
+      "وأيضًا: إخفاء زر التفريغ «−» على الألسنة، و«إدارة الإشارات المرجعية» في قائمة الاختصار، وإغلاق الإعدادات بالنقر خارجها، وحِمل أقل على بطاقة الرسوميات.",
+      "إصلاحات: تعذّر فتح لسان سُحب إلى مساحة أخرى؛ ولم يعد Compacting يُفعَّل بعد التثبيت؛ ولا شريط ألسنة فارغ في نوافذ تسجيل الدخول المنبثقة."
+    ],
+    "pt": [
+      "Sincronização entre computadores pela sua conta Mozilla: LumiNotes, LumiTime e todas as configurações do mod (Configurações → Sobre).",
+      "LumiNotes no celular: abra luminoctis.github.io e entre com o Google — suas folhas sincronizam pelo seu próprio Google Drive. O código QR está em Configurações → Sobre.",
+      "LumiTime: tipos de dia como \"Dia de estudo\" ou \"Fim de semana\", cada um com suas tarefas diárias. As tarefas diárias agora são marcadas embaixo de cada dia no gráfico de estatísticas.",
+      "LumiTime: pausas contam nas estatísticas, os números atualizam ao vivo durante a sessão, um comentário por dia (\"Adicionar comentário\"), botão \"Encerrar sequência\" e listas nas configurações reordenáveis arrastando.",
+      "Miniplayer: o volume agora acompanha o controle do próprio site no YouTube, YouTube Music e outros sites de música.",
+      "As janelas do Little Zen usam seu tema e a transparência.",
+      "E mais: esconda o botão \"−\" de descarregar nas abas, \"Gerenciar favoritos\" no menu do atalho, as configurações fecham com um clique fora e menos carga na placa de vídeo.",
+      "Corrigido: uma aba arrastada para outro espaço não abria; o Compacting não liga mais após a instalação; sem faixa de abas vazia nas janelas pop-up de login."
+    ],
+    "id": [
+      "Sinkronisasi antar komputer lewat akun Mozilla: LumiNotes, LumiTime, dan semua pengaturan mod (Pengaturan → Tentang).",
+      "LumiNotes di ponsel: buka luminoctis.github.io dan masuk dengan Google — lembar Anda tersinkron lewat Google Drive Anda sendiri. Kode QR ada di Pengaturan → Tentang.",
+      "LumiTime: jenis hari seperti \"Hari belajar\" atau \"Akhir pekan\", masing-masing dengan tugas hariannya sendiri. Tugas harian kini dicentang tepat di bawah setiap hari pada grafik statistik.",
+      "LumiTime: jeda dihitung dalam statistik, angka diperbarui langsung selama sesi, satu komentar per hari (\"Tambah komentar\"), tombol \"Akhiri rentetan\", dan daftar di pengaturan bisa diurutkan dengan menyeret.",
+      "Pemutar mini: volume kini sama dengan penggeser milik situs di YouTube, YouTube Music, dan situs musik lainnya.",
+      "Jendela Little Zen memakai tema dan transparansi Anda.",
+      "Juga: sembunyikan tombol bongkar \"−\" di tab, \"Kelola Markah\" di menu pintasan, pengaturan tertutup dengan klik di luar, beban kartu grafis lebih ringan.",
+      "Diperbaiki: tab yang diseret ke ruang lain tidak bisa dibuka; Compacting tidak lagi menyala setelah pemasangan; tidak ada bilah tab kosong di jendela pop-up masuk."
+    ],
+    "fr": [
+      "Synchronisation entre ordinateurs via votre compte Mozilla : LumiNotes, LumiTime et tous les réglages du mod (Paramètres → À propos).",
+      "LumiNotes sur votre téléphone : ouvrez luminoctis.github.io et connectez-vous avec Google — vos feuilles se synchronisent via votre propre Google Drive. Le QR code est dans Paramètres → À propos.",
+      "LumiTime : des types de journée comme « Jour d'étude » ou « Week-end », chacun avec ses propres tâches quotidiennes. Les tâches quotidiennes se cochent désormais sous chaque jour du graphique des statistiques.",
+      "LumiTime : les pauses comptent dans les statistiques, les chiffres se mettent à jour en direct pendant une session, un commentaire par jour (« Ajouter un commentaire »), un bouton « Terminer la série », et les listes des réglages se réorganisent par glisser-déposer.",
+      "Mini-lecteur : le volume suit désormais le curseur du site lui-même sur YouTube, YouTube Music et d'autres sites de musique.",
+      "Les fenêtres Little Zen prennent votre thème et la transparence.",
+      "Aussi : masquez le bouton « − » de déchargement sur les onglets, « Gérer les marque-pages » dans le menu du raccourci, les paramètres se ferment d'un clic à l'extérieur, moins de charge pour la carte graphique.",
+      "Corrigé : un onglet glissé vers un autre espace ne s'ouvrait pas ; Compacting ne s'active plus après l'installation ; plus de barre d'onglets vide dans les fenêtres de connexion."
+    ],
+    "ja": [
+      "Mozilla アカウントで複数のパソコン間を同期：LumiNotes、LumiTime、Mod のすべての設定（設定 → 概要）。",
+      "スマホで LumiNotes：luminoctis.github.io を開いて Google でログインすると、シートがご自身の Google ドライブ経由で同期されます。QR コードは 設定 → 概要 にあります。",
+      "LumiTime：「勉強の日」「週末」などの日のプリセット。それぞれに専用の毎日のタスクがあります。毎日のタスクは統計グラフの各日の下で直接チェックできます。",
+      "LumiTime：一時停止が統計に反映され、セッション中も数字がリアルタイムで更新。1 日 1 件のコメント（「コメントを追加」）、「連続記録を終了」ボタン、設定のリストはドラッグで並べ替えられます。",
+      "ミニプレーヤー：音量が YouTube、YouTube Music などの音楽サイト自身のスライダーと一致するようになりました。",
+      "Little Zen ウィンドウにもテーマと透明効果が適用されます。",
+      "ほかにも：タブの「−」（アンロード）ボタンを非表示にできる、ショートカットのメニューに「ブックマークを管理」、外側のクリックで設定が閉じる、グラフィックカードの負荷を軽減。",
+      "修正：別のスペースにドラッグしたタブが開けなかった問題、インストール後に Compacting がオンになる問題、ログイン用ポップアップに空のタブバーが出る問題。"
+    ],
+    "de": [
+      "Synchronisierung zwischen Computern über dein Mozilla-Konto: LumiNotes, LumiTime und alle Mod-Einstellungen (Einstellungen → Info).",
+      "LumiNotes auf dem Handy: luminoctis.github.io öffnen und mit Google anmelden — deine Blätter synchronisieren sich über dein eigenes Google Drive. Der QR-Code ist unter Einstellungen → Info.",
+      "LumiTime: Tagesvorlagen wie „Lerntag“ oder „Wochenende“, jede mit eigenen täglichen Aufgaben. Tägliche Aufgaben werden jetzt direkt unter jedem Tag im Statistik-Diagramm abgehakt.",
+      "LumiTime: Pausen zählen in der Statistik, Zahlen aktualisieren sich live während einer Sitzung, ein Kommentar pro Tag („Kommentar hinzufügen“), eine Schaltfläche „Serie beenden“, und Listen in den Einstellungen lassen sich per Ziehen sortieren.",
+      "Mini-Player: Die Lautstärke passt jetzt zum Regler der Seite selbst auf YouTube, YouTube Music und anderen Musikseiten.",
+      "Little-Zen-Fenster bekommen dein Theme und die Transparenz.",
+      "Außerdem: die „−“-Taste zum Entladen auf Tabs ausblendbar, „Lesezeichen verwalten“ im Verknüpfungsmenü, Einstellungen schließen per Klick daneben, weniger Last für die Grafikkarte.",
+      "Behoben: Ein in einen anderen Bereich gezogener Tab ließ sich nicht öffnen; Compacting schaltet sich nach der Installation nicht mehr ein; keine leere Tableiste in Anmelde-Pop-ups."
+    ]
+  },
   "1.0.3": {
     "en": [
       "LumiNotes: drag an item sideways to make it a sub-item, and change the date of an existing item.",

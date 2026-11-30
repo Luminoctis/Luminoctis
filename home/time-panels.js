@@ -1,6 +1,6 @@
-// LumiTime: панели «Настройки», «Статистика», «Журнал», «День» (кнопки внизу столбца таймера, home/time.js).
+// LumiTime: панели «Настройки», «Статистика», «Журнал» (кнопки внизу столбца таймера, home/time.js); комментарий дня — окошко в time.js (поле — commentField).
 // Открытая панель — body[lumi-time-panel=имя]: часы и доски уезжают вправо, панель выезжает слева, столбец таймера остаётся (time.css).
-// Данные — у движка (js/lumi-time.sys.mjs, один на всё приложение); Daily Log — свои файлы time/days/гггг-мм-дд.json (home/store.js).
+// Данные — у движка (js/lumi-time.sys.mjs, один на всё приложение); комментарий дня — свои файлы time/days/гггг-мм-дд.json (home/store.js).
 import { JS } from "./paths.js";
 import * as store from "./store.js";
 import { COLORS } from "./notes-md.mjs";
@@ -37,6 +37,8 @@ const COLOR_NAMES = () => ({ red: t("Красный"), orange: t("Оранжев
 // название темы с цветной точкой (.lt-tc::before, time.css); без цвета — просто текст, как раньше
 export const topicTag = (k, tag = "span") => { const c = topicColor(k); return h(tag, c ? { class: "lt-tc", style: `--tc:${c}`, text: topicName(k) } : { text: topicName(k) }); };
 // пресет по умолчанию у старых пользователей хранится как «Классика» — показываем переведённым (новый — «Classic», как есть)
+// день по умолчанию хранится как «День» — переводим только показ
+export const dayName = n => (n === "День" ? t("День") : n); // l10n-skip
 export const presetName = n => (n === "Классика" ? t("Классика") : n); // l10n-skip
 export const clockOf = ms => E.formatClock(ms);
 // «1 ч 05 мин» / «12 мин»
@@ -44,6 +46,14 @@ export function hm(ms) {
   const m = Math.floor(Math.max(0, ms) / 60000), hrs = Math.floor(m / 60);
   return hrs ? t("{0} ч {1} мин", hrs, String(m % 60).padStart(2, "0")) : t("{0} мин", m);
 }
+// ручка перетаскивания в начале строки: item двигается среди соседей по ходу, onDrop(from, to) вызывается один раз при отпускании
+const draggable = (item, onDrop, host = item) => {
+  const g = h("span", { class: "lt-grip", text: "⋮⋮", title: t("Перетащи, чтобы изменить порядок") });
+  g.addEventListener("pointerdown", e => dragRow(e, item, item.parentElement, onDrop));
+  item.classList.add("lt-sortable");
+  host.prepend(g);
+  return item;
+};
 const plain = v => JSON.parse(JSON.stringify(v));
 const dateTitle = (date, opts = { weekday: "short", day: "numeric", month: "long" }) =>
   new Intl.DateTimeFormat(locale, opts).format(new Date(`${date}T12:00:00`));
@@ -59,7 +69,7 @@ function topicList() {
   return "lt-topic-list";
 }
 // подтверждение вторым нажатием (без системных окон)
-function confirmButton(text, confirmText, action, cls = "") {
+export function confirmButton(text, confirmText, action, cls = "") {
   const b = h("button", { class: cls, text, on: { click: () => {
     if (b.dataset.armed) return action();
     b.dataset.armed = "1"; b.textContent = confirmText; b.classList.add("lt-danger");
@@ -71,10 +81,16 @@ function confirmButton(text, confirmText, action, cls = "") {
 export function goalsBlock(period, title) {
   const rows = E.goalRows(period);
   if (!rows) return null;
-  return h("div", { class: "lt-goals" }, h("h4", { text: title }), rows.map(r => h("div", { class: "lt-goal" },
+  const head = h("h4", { text: title });
+  if (period == "streak" && E.summary().streak.days > 0) { // закончить серию прямо у её целей (тот же сброс, что ⏹ на плашке)
+    const end = confirmButton(t("Закончить серию"), t("Закончить?"), () => { E.endStreak(); box.replaceWith(goalsBlock(period, title) || ""); }, "lt-goal-end");
+    head.append(end);
+  }
+  const box = h("div", { class: "lt-goals" }, head, rows.map(r => h("div", { class: "lt-goal" },
     h("div", { class: "lt-goal-line" }, topicTag(r.label), h("span", { class: r.ahead ? "lt-ahead" : "lt-behind", text: `${r.percent}% · ${r.actual} / ${r.goal} · ${r.pace}` })),
     h("div", { class: "lt-goal-track", role: "progressbar", "aria-valuenow": String(Math.min(100, r.percent)) },
       h("div", { class: "lt-goal-fill", style: `width:${Math.min(100, Math.max(0, r.percent))}%${topicColor(r.label) ? `;background:${topicColor(r.label)}` : ""}` })))));
+  return box;
 }
 
 // ---------- «Каждый день»: ежедневные задачи (движок: E.daily*, логика и формат — js/lumi-time-daily.sys.mjs) ----------
@@ -90,14 +106,14 @@ export const dailyKey = () => JSON.stringify([E.data.daily, E.dailyToday(), E.da
 export function dailyBlock(onEdit) {
   const { daily, dailyError, dailyWriteError, settings } = E.data;
   if (!settings.dailyEnabled) return null;
-  const today = E.dailyToday(), tasks = daily.tasks, mark = k => daily.marks[today]?.[k.id];
+  const today = E.dailyToday(), tasks = daily.tasks.filter(k => E.wasOnDay(daily, k, today)), mark = k => daily.marks[today]?.[k.id];
   const done = tasks.filter(k => mark(k) === 1).length;
   return h("div", { class: "lt-daily" },
     h("div", { class: "lt-today-head" }, h("h4", { text: t("Каждый день") + (tasks.length ? ` · ${done}/${tasks.length}` : "") }),
       !dailyError && h("button", { class: "lt-add-btn", text: t("Изменить"), title: t("Открыть настройки ежедневных задач"), on: { click: onEdit } })),
     dailyError && h("p", { class: "lt-error", text: dailyError }),
     dailyWriteError && h("p", { class: "lt-error", text: t("Не сохранилось: {0}", dailyWriteError) }),
-    !tasks.length && !dailyError && h("button", { class: "lt-link lt-daily-empty", text: t("Задач нет — добавь их в настройках"), on: { click: onEdit } }),
+    !tasks.length && !dailyError && (daily.tasks.length ? h("p", { class: "lt-dim lt-daily-empty", text: t("На этот день задач нет") }) : h("button", { class: "lt-link lt-daily-empty", text: t("Задач нет — добавь их в настройках"), on: { click: onEdit } })),
     tasks.map(k => {
       const m = mark(k), streak = E.dailyStatsOf(k.id).current;
       return h("div", { class: "lt-daily-row" }, dailyIcon(k.icon), h("span", { class: "lt-daily-name", text: k.name, title: k.name }),
@@ -108,33 +124,22 @@ export function dailyBlock(onEdit) {
           on: { click: () => E.dailyMark(k.id, today, E.toggleMark(m, 0)) } }));
     }));
 }
-// статистика по каждой задаче: серия, лучшая серия, % за 30 дней и за всё время, календарь последних 12 недель (клик по прошлому дню меняет отметку: пусто → ✓ → ✗ → пусто)
+// статистика по каждой задаче: серия, лучшая серия, % за 30 дней и за всё время (отметки по дням — под столбцами графика, dailyRows)
 function dailyStatsBlock() {
   const { daily, settings } = E.data;
   if (!settings.dailyEnabled || !daily.tasks.length) return null;
-  const today = E.dailyToday(), WEEKS = 12, pct = v => (v === null ? "—" : `${v}%`);
-  const monday = E.shiftDate(today, -((new Date(`${today}T12:00:00`).getDay() + 6) % 7)), first = E.shiftDate(monday, -7 * (WEEKS - 1));
-  const dates = Array.from({ length: WEEKS * 7 }, (_, i) => E.shiftDate(first, i)); // по неделям: 7 подряд — пн…вс
-  const monDays = [0, 2, 4, 6].map(i => new Date(2024, 0, 1 + i).toLocaleDateString(locale, { weekday: "short" })); // 1 января 2024 — понедельник
+  const pct = v => (v === null ? "—" : `${v}%`);
   return [h("h3", { text: t("Каждый день") }), daily.tasks.map(k => {
     const st = E.dailyStatsOf(k.id);
     return h("div", { class: "lt-daily-stat" },
       h("div", { class: "lt-daily-stat-head" }, h("b", {}, dailyIcon(k.icon), k.name), h("small", { class: "lt-dim", text: t("с {0} · сделано {1} из {2}", dateTitle(k.created, { day: "numeric", month: "long" }), st.doneAll, st.days) })),
       h("div", { class: "lt-cards" }, [[t("Серия"), t("{0} дн", st.current)], [t("Лучшая серия"), t("{0} дн", st.best)], [t("За 30 дней"), pct(st.pct30)], [t("За всё время"), pct(st.pctAll)]]
-        .map(([k, v], i) => h("div", { class: `lt-card${i == 0 ? " lt-card-main" : ""}` }, h("small", { text: k }), h("b", { text: v })))),
-      h("div", { class: "lt-cal" },
-        h("div", { class: "lt-cal-days" }, [monDays[0], "", monDays[1], "", monDays[2], "", monDays[3]].map(d => h("span", { text: d && d[0].toLocaleUpperCase(locale) + d.slice(1) }))),
-        h("div", { class: "lt-cal-grid", role: "group", "aria-label": t("Отметки: {0}", k.name) }, dates.map(date => {
-          const m = daily.marks[date]?.[k.id];
-          return h("button", { class: `lt-cell${m === 1 ? " lt-cell-yes" : m === 0 ? " lt-cell-no" : ""}${date == today ? " lt-cell-today" : ""}`, text: m === 1 ? "✓" : m === 0 ? "✗" : "",
-            disabled: date < k.created || date > today, title: dateTitle(date) + " — " + (m === 1 ? t("сделал") : m === 0 ? t("не сделал") : t("не отмечено")),
-            on: { click: () => E.dailyMark(k.id, date, E.cycleMark(m)) } });
-        }))));
+        .map(([k, v], i) => h("div", { class: `lt-card${i == 0 ? " lt-card-main" : ""}` }, h("small", { text: k }), h("b", { text: v })))));
   })];
 }
 
 // ---------- каркас панели ----------
-const TITLES = () => ({ settings: t("Настройки LumiTime"), stats: t("Статистика"), journal: t("Журнал"), day: t("День") });
+const TITLES = () => ({ settings: t("Настройки LumiTime"), stats: t("Статистика"), journal: t("Журнал") });
 let panel = null, body = null, current = null, view = null;
 function ensure() {
   if (panel) return;
@@ -157,6 +162,7 @@ export function openPanel(name, section) {
   panel.dataset.panel = name;
   body.replaceChildren();
   body.scrollTop = 0;
+  view?.stop?.();
   view = VIEWS[name](body);
   toSection(section);
   panel.inert = false;
@@ -165,6 +171,7 @@ export function openPanel(name, section) {
 }
 export function closePanel() {
   if (!current || document.body.hasAttribute("lumi-full")) return;
+  view?.stop?.();
   current = null; view = null;
   panel.inert = true;
   document.body.removeAttribute("lumi-time-panel");
@@ -185,12 +192,12 @@ function settingsView(root) {
   const list = (value, valid, onchange) => h("input", { type: "text", value: value.join(", "),
     on: { change: e => { const v = [...new Set(e.target.value.split(",").map(x => Number(x.trim())))]; const ok = v.length && v.every(valid); e.target.classList.toggle("lt-bad", !ok); if (ok) onchange(v); } } });
 
-  let dailyBox = null;
+  let dailyBox = null, daysBox = null;
   function render() {
     const S = E.data.settings;
     fill(root, 
       h("h3", { text: t("Фокус и перерыв") }),
-      h("div", { class: "lt-rows" }, S.pairs.map((p, i) => h("div", { class: "lt-row" },
+      h("div", { class: "lt-rows" }, S.pairs.map((p, i) => draggable(h("div", { class: "lt-row" },
         h("span", { class: "lt-row-label", text: t("Пара {0}", i + 1) }),
         num(p.focus, 1, 720, 1, v => E.validMinutes(v) && !void save(n => (n.pairs[i].focus = v))),
         h("span", { text: "/" }),
@@ -199,7 +206,7 @@ function settingsView(root) {
         h("button", { class: "lt-x", title: t("Удалить пару"), text: "×", disabled: S.pairs.length == 1, on: { click: () => save(n => {
           n.pairs.splice(i, 1);
           n.presets = n.presets.filter(x => x.pairIndex != i).map(x => ({ ...x, pairIndex: x.pairIndex > i ? x.pairIndex - 1 : x.pairIndex }));
-        }).then(render) } })))),
+        }).then(render) } })), (from, to) => E.reorderSetting("pairs", from, to).then(render)))),
       h("button", { class: "lt-add", text: t("+ Пара"), on: { click: () => save(n => n.pairs.push({ focus: 25, rest: 5 })).then(render) } }),
       field(t("Длинные перерывы, мин (через запятую)"), list(S.longBreaks, E.validMinutes, v => save(n => {
         n.longBreaks = v; n.presets = n.presets.filter(x => v.includes(x.longBreak));
@@ -209,7 +216,7 @@ function settingsView(root) {
       }).then(render))),
 
       h("h3", { text: t("Пресеты") }),
-      h("div", { class: "lt-rows" }, S.presets.map((p, i) => h("div", { class: "lt-preset-item" }, h("div", { class: "lt-row lt-preset" },
+      h("div", { class: "lt-rows" }, S.presets.length ? S.presets.map((p, i) => h("div", { class: "lt-preset-item" }, h("div", { class: "lt-row lt-preset" },
         h("input", { type: "text", value: presetName(p.name), maxLength: 60, on: { change: e => { const v = e.target.value.trim(); e.target.classList.toggle("lt-bad", !v); if (v) save(n => (n.presets[i].name = v)); } } }),
         select(S.pairs.map((x, j) => [j, `${x.focus}/${x.rest}`]), p.pairIndex, v => save(n => (n.presets[i].pairIndex = Number(v)))),
         select(S.longBreaks.map(x => [x, t("{0} мин", x)]), p.longBreak, v => save(n => (n.presets[i].longBreak = Number(v)))),
@@ -218,13 +225,14 @@ function settingsView(root) {
         h("button", { class: "lt-x", title: t("Удалить пресет"), text: "×", on: { click: () => save(n => n.presets.splice(i, 1)).then(render) } })),
         h("details", { class: "lt-block", open: p.block.enabled },
           h("summary", { text: p.block.enabled ? t("Блок сайтов · включён") : t("Блок сайтов") }),
-          blockEditor(S, i))))),
+          blockEditor(S, i)))).map(el => draggable(el, (from, to) => E.reorderSetting("presets", from, to).then(render), el.firstChild))
+        : h("p", { class: "lt-dim lt-empty", text: t("Пресетов нет — добавь первый") })),
       h("button", { class: "lt-add", text: t("+ Пресет"), on: { click: () => save(n => n.presets.push({ id: crypto.randomUUID(), name: t("Новый пресет"),
         pairIndex: 0, longBreak: n.longBreaks[0], every: n.counts[0], topic: "", block: { enabled: false, sites: [], breaks: false } })).then(render) } }),
 
       h("h3", { text: t("Темы") }),
       h("p", { class: "lt-dim", text: t("Список тем в выпадающем списке таймера. «Новая тема…» там же добавляет тему сюда. Переименование меняет и цели по теме; старые записи журнала остаются под прежним названием.") }),
-      h("div", { class: "lt-rows" }, S.topics.map((tp, i) => h("div", { class: "lt-row" },
+      h("div", { class: "lt-rows" }, S.topics.map((tp, i) => draggable(h("div", { class: "lt-row" },
         h("button", { class: "lt-swatch lt-swatch-btn" + (topicColor(tp) ? "" : " lt-swatch-none"), title: t("Цвет темы"), "aria-label": t("Цвет темы"), style: topicColor(tp) ? `background:${topicColor(tp)}` : null,
           on: { click: () => { colorOpen = colorOpen === tp ? null : tp; render(); } } }),
         h("input", { type: "text", class: "lt-grow", value: tp, maxLength: 200, on: { change: e => {
@@ -240,7 +248,7 @@ function settingsView(root) {
         h("button", { class: "lt-x", title: t("Удалить тему"), text: "×", disabled: S.topics.length == 1, on: { click: () => save(n => { delete n.topicColors[n.topics[i]]; n.topics.splice(i, 1); }).then(render) } }),
         colorOpen === tp && h("div", { class: "lt-palette" }, [...Object.entries(COLORS), [null, null]].map(([k, hex]) => h("button", { class: "lt-swatch" + (k ? "" : " lt-swatch-none") + ((S.topicColors[tp] ?? null) == k ? " on" : ""),
           title: k ? COLOR_NAMES()[k] : t("Без цвета"), "aria-label": k ? COLOR_NAMES()[k] : t("Без цвета"), style: hex ? `background:${hex}` : null,
-          on: { click: () => { colorOpen = null; save(n => (k ? (n.topicColors[tp] = k) : delete n.topicColors[tp])).then(render); } } })))))),
+          on: { click: () => { colorOpen = null; save(n => (k ? (n.topicColors[tp] = k) : delete n.topicColors[tp])).then(render); } } })))), (from, to) => E.reorderSetting("topics", from, to).then(render)))),
       h("button", { class: "lt-add", text: t("+ Тема"), on: { click: () => save(n => {
         let k = n.topics.length + 1;
         while (n.topics.some(x => x.toLocaleLowerCase() == t("Тема {0}", k).toLocaleLowerCase())) k++;
@@ -266,6 +274,10 @@ function settingsView(root) {
         confirmButton(t("Сбросить серию"), t("Точно сбросить?"), () => { E.endStreak(); render(); })),
       goalSettings(t("Цели на неделю (пн–вс)"), "weekGoalsEnabled", "weekGoalHours", "topicWeekGoals"),
       goalSettings(t("Цели на месяц"), "monthGoalsEnabled", "monthGoalHours", "topicMonthGoals"),
+
+      h("h3", { text: t("Дни"), "data-section": "days" }),
+      h("p", { class: "lt-dim", text: t("У каждого дня свой набор задач «Каждый день». Если дней несколько, первое открытие LumiTime за сутки спросит, какой сегодня.") }),
+      daysBox = h("div", { class: "lt-dl" }),
 
       h("h3", { text: t("Каждый день"), "data-section": "daily" }),
       toggle(t("Показывать «Каждый день»"), S.dailyEnabled, v => save(n => (n.dailyEnabled = v)), t("Ежедневные задачи в окне LumiTime и их статистика")),
@@ -298,7 +310,7 @@ function settingsView(root) {
       S[onKey] && h("div", { class: "lt-rows" },
         h("div", { class: "lt-row" }, h("span", { class: "lt-row-label", text: t("Всего, ч") }),
           num(S[totalKey], 0.25, 744, 0.25, v => (v === null || E.validGoalHours(v)) && !void save(n => (n[totalKey] = v)), "lt-num lt-wide")),
-        S[topicsKey].map((g, i) => h("div", { class: "lt-row" },
+        S[topicsKey].length ? h("div", { class: "lt-rows" }, S[topicsKey].map((g, i) => draggable(h("div", { class: "lt-row" },
           h("input", { type: "text", value: g.topic, list: topicList(), on: { change: e => {
             const v = e.target.value.trim(), dup = E.data.settings[topicsKey].some((x, j) => j != i && x.topic.toLocaleLowerCase() == v.toLocaleLowerCase());
             e.target.classList.toggle("lt-bad", !v || dup);
@@ -306,7 +318,8 @@ function settingsView(root) {
           } } }),
           num(g.hours, 0.25, 744, 0.25, v => E.validGoalHours(v) && !void save(n => (n[topicsKey][i].hours = v))),
           h("span", { class: "lt-dim", text: t("ч") }),
-          h("button", { class: "lt-x", title: t("Удалить цель"), text: "×", on: { click: () => save(n => n[topicsKey].splice(i, 1)).then(render) } }))),
+          h("button", { class: "lt-x", title: t("Удалить цель"), text: "×", on: { click: () => save(n => n[topicsKey].splice(i, 1)).then(render) } })), (from, to) => E.reorderSetting(topicsKey, from, to).then(render))))
+          : h("p", { class: "lt-dim lt-empty", text: t("Целей по темам нет") }),
         h("button", { class: "lt-add", text: t("+ Цель по теме"), on: { click: () => save(n => {
           const used = new Set(n[topicsKey].map(x => x.topic.toLocaleLowerCase()));
           n[topicsKey].push({ topic: n.topics.find(x => !used.has(x.toLocaleLowerCase())) ?? t("Тема {0}", n[topicsKey].length + 1), hours: 1 });
@@ -318,7 +331,7 @@ function settingsView(root) {
     fp.appendFilter(t("Аудио"), "*.mp3;*.wav;*.ogg;*.oga;*.m4a;*.aac;*.flac;*.opus;*.webm");
     fp.open(rv => { if (rv == Ci.nsIFilePicker.returnOK && fp.file) save(n => (n.soundFile = fp.file.path)).then(render); });
   }
-  const renderDaily = () => { closeIconPicker(); dailyEditor(dailyBox); };
+  const renderDaily = () => { closeIconPicker(); daysEditor(daysBox); dailyEditor(dailyBox); };
   render();
   renderDaily();
   return { update(kind) { if (kind == "load") { render(); renderDaily(); } else if (kind == "daily") renderDaily(); } };
@@ -335,23 +348,42 @@ function dailyEditor(box) {
     del.title = t("Удалить задачу вместе с историей отметок (нажми дважды)");
     const slot = h("button", { class: "lt-dl-icon", title: t("Значок задачи"), "aria-label": t("Значок задачи"), on: { click: () => iconPicker(slot, k) } },
       dailyIcon(k.icon) ?? h("span", { class: "lt-dl-noicon" }));
-    const grip = h("span", { class: "lt-dl-grip", text: "⋮⋮", title: t("Перетащи, чтобы изменить порядок") });
-    grip.addEventListener("pointerdown", e => dragRow(e, row, list, k.id));
-    const row = h("div", { class: "lt-row lt-dl-row", "data-id": k.id }, grip, slot,
+    const row = h("div", { class: "lt-row lt-dl-row", "data-id": k.id }, slot,
       h("input", { type: "text", class: "lt-grow", value: k.name, maxLength: 200, "aria-label": t("Название задачи"),
         on: { change: e => { if (!E.dailyRename(k.id, e.target.value)) e.target.value = k.name; } } }), del);
-    return row;
+    // к каким дням относится задача (дней несколько): кнопки-переключатели; нет списка у задачи = во всех днях
+    const cur = k.days ?? daily.presets.map(p => p.id);
+    const days = daily.presets.length > 1 && h("div", { class: "lt-dl-days", role: "group", "aria-label": t("В какие дни задача") },
+      daily.presets.map(p => h("button", { class: "lt-dl-day", text: dayName(p.name), "data-day": p.id, "aria-pressed": String(cur.includes(p.id)),
+        on: { click: () => E.dailyTaskDays(k.id, cur.includes(p.id) ? cur.filter(x => x != p.id) : [...cur, p.id]) } })));
+    return draggable(h("div", { class: "lt-dl-item" }, row, days), (from, to) => E.dailyReorder(k.id, to), row);
   }));
   box.replaceChildren(...[dailyError && h("p", { class: "lt-error", text: dailyError }), dailyWriteError && h("p", { class: "lt-error", text: t("Не сохранилось: {0}", dailyWriteError) }),
     !daily.tasks.length && !dailyError && h("p", { class: "lt-dim", text: t("Задач нет — добавь то, что повторяется каждый день") }), list, !dailyError && add].filter(Boolean));
   if (hadFocus) add.focus();
 }
+// ---------- Настройки: «Дни» (пресеты дня: имя, порядок перетаскиванием, добавить/удалить; последний не удаляется) ----------
+function daysEditor(box) {
+  const { daily, dailyError } = E.data, last = daily.presets.length < 2;
+  const hadFocus = box.querySelector(".lt-day-new") == document.activeElement;
+  const add = h("input", { type: "text", class: "lt-day-new", placeholder: t("Новый день — Enter"), maxLength: 60, "aria-label": t("Новый день"),
+    on: { keydown: e => { if (e.key == "Enter" && e.target.value.trim()) E.dayAdd(e.target.value); } } });
+  const list = h("div", { class: "lt-dl-list lt-days" }, daily.presets.map(p => {
+    const del = confirmButton("×", t("Стереть?"), () => E.dayRemove(p.id), "lt-x");
+    del.title = last ? t("Последний день удалить нельзя") : t("Удалить день (нажми дважды)"); del.disabled = last;
+    return draggable(h("div", { class: "lt-row lt-dl-row", "data-id": p.id },
+      h("input", { type: "text", class: "lt-grow", value: dayName(p.name), maxLength: 60, "aria-label": t("Название дня"),
+        on: { change: e => { if (!E.dayRename(p.id, e.target.value)) e.target.value = dayName(p.name); } } }), del), (from, to) => E.dayReorder(p.id, to));
+  }));
+  box.replaceChildren(...[dailyError && h("p", { class: "lt-error", text: dailyError }), list, !dailyError && add].filter(Boolean));
+  if (hadFocus) add.focus();
+}
 // перетаскивание за ручку: строка двигается в списке прямо по ходу (DOM), в движок порядок пишется один раз при отпускании
-function dragRow(e, row, list, id) {
+function dragRow(e, row, list, onDrop) {
   if (e.button) return;
   e.preventDefault();
   const doc = row.ownerDocument, from = [...list.children].indexOf(row); // слушаем документ, а не ручку: курсор уходит за её пределы
-  row.classList.add("lt-dl-drag");
+  row.classList.add("lt-drag");
   const move = ev => {
     const others = [...list.children].filter(r => r != row);
     const next = others.find(r => { const b = r.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2; });
@@ -359,9 +391,9 @@ function dragRow(e, row, list, id) {
   };
   const end = ev => {
     doc.removeEventListener("pointermove", move); doc.removeEventListener("pointerup", end); doc.removeEventListener("pointercancel", end);
-    row.classList.remove("lt-dl-drag");
+    row.classList.remove("lt-drag");
     const to = [...list.children].indexOf(row);
-    if (ev.type != "pointercancel" && to != from) E.dailyReorder(id, to);
+    if (ev.type != "pointercancel" && to != from) onDrop(from, to);
   };
   doc.addEventListener("pointermove", move); doc.addEventListener("pointerup", end); doc.addEventListener("pointercancel", end);
 }
@@ -388,42 +420,81 @@ function iconPicker(anchor, task) {
   document.addEventListener("pointerdown", iconOutside, true); document.addEventListener("keydown", iconEsc, true);
 }
 
+// идущий цикл входит в итоги панели: пока он идёт и страница видна, перерисовка раз в 5 с; возвращает функцию остановки
+function liveTick(render) {
+  const id = setInterval(() => { if (document.visibilityState == "visible" && E.data.state.phase != "idle") try { render(); } catch (e) { console.error(e); } }, 5000);
+  return () => clearInterval(id);
+}
+
 // ---------- Статистика ----------
 function statsView(root) {
-  let period = "week", at = new Date(E.now());
+  // вкладка Неделя/Месяц/Год запоминается локально (pref, не синхронизируется); период — всегда текущий
+  const RANGE_PREF = "luminoctis.time.stats-range", saved = Services.prefs.getStringPref(RANGE_PREF, "week");
+  let period = ["week", "month", "year"].includes(saved) ? saved : "week", at = new Date(E.now());
   const chart = st => {
-    const W = 640, H = 220, L = 34, B = 22, T = 8, max = Math.max(0, ...st.buckets.map(b => b.focusMs + b.breakMs));
+    const tasks = E.data.settings.dailyEnabled && !E.data.dailyError ? E.data.daily.tasks : [], CELL = 12, PITCH = 15;
+    const W = 640, H = 220, L = tasks.length ? 104 : 34, B = 22, T = 8, SH = tasks.length ? 8 + tasks.length * PITCH : 0, max = Math.max(0, ...st.buckets.map(b => b.focusMs + b.pauseMs + b.breakMs));
     const ticks = E.chartYAxisTicks(max, period), top = ticks.at(-1) * 3600000, y = ms => H - B - (H - B - T) * ms / top;
     const bw = (W - L) / st.buckets.length, gap = Math.min(6, bw * 0.25);
-    return s("svg", { viewBox: `0 0 ${W} ${H}`, class: "lt-chart", role: "img", "aria-label": t("График фокуса и перерывов") },
+    // отметки «Каждый день» под столбцами (та же ось X): неделя/месяц — клетка на день (клик: пусто → ✓ → ✗ → пусто), год — заливка по доле сделанных дней месяца
+    const today = E.dailyToday(), { marks } = E.data.daily, onDay = (k, d) => E.wasOnDay(E.data.daily, k, d), anyIco = tasks.some(k => dailyIcon(k.icon)); // имена в одну колонку, даже если значок не у всех
+    const stack = () => tasks.map((k, r) => {
+      const y0 = H + 8 + r * PITCH, ds = E.dailyStatsOf(k.id), name = k.name.length > 11 ? k.name.slice(0, 10) + "…" : k.name;
+      const ico = dailyIcon(k.icon);
+      ico?.setAttribute("x", 2); ico?.setAttribute("y", y0 - 1); ico?.setAttribute("width", CELL + 2); ico?.setAttribute("height", CELL + 2);
+      return s("g", { class: "lt-dr", "data-id": k.id },
+        s("title", {}, `${k.name}\n${t("Серия")}: ${t("{0} дн", ds.current)} · ${t("За всё время")}: ${ds.pctAll === null ? "—" : ds.pctAll + "%"}`),
+        ico, s("text", { x: anyIco ? 20 : 4, y: y0 + CELL - 2, class: "lt-axis" }, name),
+        st.buckets.map((b, i) => {
+          const x = L + i * bw + gap / 2, w = bw - gap, cw = Math.min(w, period == "year" ? 30 : CELL), cx = x + (w - cw) / 2;
+          if (period == "year") {
+            let n = 0, m = 0;
+            for (let d = b.startDate < k.created ? k.created : b.startDate; d <= today && d < b.endDate; d = E.shiftDate(d, 1)) if (onDay(k, d)) { m++; n += marks[d]?.[k.id] === 1; }
+            return s("g", { class: "lt-dc lt-dc-ro" + (m ? "" : " lt-dc-off"), "data-date": b.key },
+              s("title", {}, m ? `${k.name} — ${b.label}: ${t("{0} из {1}", n, m)}` : k.name),
+              s("rect", { x: cx, y: y0, width: cw, height: CELL, rx: 3, class: "lt-dc-box" }),
+              m > 0 && n > 0 && s("rect", { x: cx, y: y0, width: cw, height: CELL, rx: 3, class: "lt-dc-fill", style: `fill-opacity:${(0.2 + 0.8 * n / m).toFixed(2)}` }));
+          }
+          const date = b.key, v = marks[date]?.[k.id], off = date < k.created || date > today || !onDay(k, date); // дня-пресета без задачи — клетка тусклая
+          const flip = () => E.dailyMark(k.id, date, E.cycleMark(v));
+          return s("g", { class: `lt-dc${off ? " lt-dc-off" : v === 1 ? " lt-dc-yes" : v === 0 ? " lt-dc-no" : ""}${date == today ? " lt-dc-today" : ""}`, "data-date": date,
+            ...(off ? {} : { role: "checkbox", tabindex: 0, "aria-checked": String(v === 1), "aria-label": `${k.name}, ${dateTitle(date)}` }),
+            on: off ? {} : { click: flip, keydown: e => { if (e.key == " " || e.key == "Enter") { e.preventDefault(); flip(); } } } },
+            s("title", {}, `${k.name}, ${dateTitle(date)}` + (off ? "" : " — " + (v === 1 ? t("сделал") : v === 0 ? t("не сделал") : t("не отмечено")))),
+            s("rect", { x: cx, y: y0, width: cw, height: CELL, rx: 3, class: "lt-dc-box" }),
+            v !== undefined && s("text", { x: cx + cw / 2, y: y0 + CELL - 3, class: "lt-dc-mark" }, v === 1 ? "✓" : "✗"));
+        }));
+    });
+    return s("svg", { viewBox: `0 0 ${W} ${H + SH}`, class: "lt-chart", role: "img", "aria-label": t("График фокуса и перерывов"), style: SH ? `max-height:${Math.round(260 * (H + SH) / H)}px` : null },
       ticks.map(tk => s("g", {}, s("line", { x1: L, x2: W, y1: y(tk * 3600000), y2: y(tk * 3600000), class: "lt-grid" }),
         s("text", { x: L - 6, y: y(tk * 3600000) + 4, "text-anchor": "end", class: "lt-axis" }, t("{0} ч", tk)))),
       st.buckets.map((b, i) => {
         const x = L + i * bw + gap / 2, w = bw - gap;
         let acc = 0; const segs = st.topics.filter(([tp]) => b.topics[tp] > 0).map(([tp]) => [tp, b.topics[tp]]);
         return s("g", { class: "lt-bar" },
-          s("title", {}, [t("{0}: фокус {1}, перерывы {2}", b.label, hm(b.focusMs), hm(b.breakMs)), ...segs.map(([tp, ms]) => topicName(tp) + ": " + hm(ms))].join("\n")),
+          s("title", {}, [t("{0}: фокус {1}, перерывы {2}", b.label, hm(b.focusMs), hm(b.breakMs)), ...(b.pauseMs > 0 ? [t("Паузы") + ": " + hm(b.pauseMs)] : []), ...segs.map(([tp, ms]) => topicName(tp) + ": " + hm(ms))].join("\n")),
           segs.map(([tp, ms]) => { const y0 = y(acc), y1 = y(acc += ms); return s("rect", { x, width: w, y: y1, height: y0 - y1, class: "lt-bar-focus", style: "fill:" + (topicColor(tp) ?? "var(--lumi-accent)") }); }),
-          b.breakMs > 0 && s("rect", { x, width: w, y: y(b.focusMs + b.breakMs), height: y(b.focusMs) - y(b.focusMs + b.breakMs), rx: 3, class: "lt-bar-break" }),
+          b.pauseMs > 0 && s("rect", { x, width: w, y: y(b.focusMs + b.pauseMs), height: y(b.focusMs) - y(b.focusMs + b.pauseMs), class: "lt-bar-pause" }),
+          b.breakMs > 0 && s("rect", { x, width: w, y: y(b.focusMs + b.pauseMs + b.breakMs), height: y(b.focusMs + b.pauseMs) - y(b.focusMs + b.pauseMs + b.breakMs), rx: 3, class: "lt-bar-break" }),
           (period != "month" || i % 2 == 0 || st.buckets.length < 20) && s("text", { x: x + w / 2, y: H - 6, "text-anchor": "middle", class: "lt-axis" }, b.label));
-      }));
+      }), stack());
   };
   function render() {
-    const st = E.buildStatistics(E.data.records, period, at), maxTopic = st.topics[0]?.[1] ?? 0;
+    const st = E.buildStatistics(E.recordsWithLive(), period, at), maxTopic = st.topics[0]?.[1] ?? 0;
     const go = dir => { at = E.shiftStatisticsDate(at, period, dir); render(); };
     fill(root, 
       h("div", { class: "lt-seg" }, [["week", t("Неделя")], ["month", t("Месяц")], ["year", t("Год")]].map(([p, lb]) =>
-        h("button", { text: lb, "aria-pressed": String(p == period), on: { click: () => { period = p; render(); } } }))),
+        h("button", { text: lb, "aria-pressed": String(p == period), on: { click: () => { period = p; Services.prefs.setStringPref(RANGE_PREF, p); render(); } } }))),
       h("div", { class: "lt-period" }, h("button", { class: "lt-nav-arrow", title: t("Назад"), text: "‹", on: { click: () => go(-1) } }),
         h("b", { class: "lt-period-title", text: st.title }),
         h("button", { class: "lt-nav-arrow", title: t("Вперёд"), text: "›", on: { click: () => go(1) } }),
         h("button", { class: "lt-link", text: t("Сейчас"), on: { click: () => { at = new Date(E.now()); render(); } } })),
       h("div", { class: "lt-cards" },
-        [[t("Фокус"), clockOf(st.focusMs)], [t("Перерывы"), clockOf(st.breakMs)], [t("Сессий фокуса"), String(st.focusSessions)],
+        [[t("Фокус"), clockOf(st.focusMs)], [t("Перерывы"), clockOf(st.breakMs)], ...(st.pauseMs > 0 ? [[t("Паузы"), clockOf(st.pauseMs)]] : []), [t("Сессий фокуса"), String(st.focusSessions)],
           [t("Средняя сессия"), clockOf(st.averageFocusMs)], [t("Дней с фокусом"), String(st.focusDays)]]
           .map(([k, v], i) => h("div", { class: `lt-card${i == 0 ? " lt-card-main" : ""}` }, h("small", { text: k }), h("b", { text: v })))),
       chart(st),
-      h("div", { class: "lt-legend" }, st.topics.map(([tp]) => h("span", { class: "lt-key-focus", style: `--kc:${topicColor(tp) ?? "var(--lumi-accent)"}`, text: topicName(tp) })), h("span", { class: "lt-key-break", text: t("Перерывы") })),
+      h("div", { class: "lt-legend" }, st.topics.map(([tp]) => h("span", { class: "lt-key-focus", style: `--kc:${topicColor(tp) ?? "var(--lumi-accent)"}`, text: topicName(tp) })), st.pauseMs > 0 && h("span", { class: "lt-key-pause", text: t("Паузы") }), h("span", { class: "lt-key-break", text: t("Перерывы") })),
       h("h3", { text: t("По темам") }),
       st.topics.length ? h("div", { class: "lt-topics" }, st.topics.map(([tp, ms]) => h("div", { class: "lt-topic" },
         topicTag(tp), h("span", { class: "lt-dim", text: `${clockOf(ms)} · ${Math.round(ms / st.focusMs * 100)}%` }),
@@ -435,12 +506,76 @@ function statsView(root) {
     );
   }
   render();
-  return { update(kind) { if (kind != "settings") render(); } };
+  return { update(kind) { if (kind != "settings") render(); }, stop: liveTick(render) };
+}
+
+// ---------- Комментарий дня ----------
+// файл дня time/days/гггг-мм-дд.json = один текст (E.dayComment/dayDoc); dayCache — последнее известное содержимое (журнал рисует из него сразу)
+const dayCache = new Map();
+let daySaving = Promise.resolve();
+async function readDayComment(date) {
+  await daySaving; // своя запись ещё в пути — не читать старое
+  const v = await store.readJSON(E.dayFile(date), null);
+  if (v != null && typeof v != "object") throw new Error(t("неизвестный формат"));
+  const text = E.dayComment(v);
+  dayCache.set(date, text);
+  return text;
+}
+function saveDayComment(date, text) {
+  const before = dayCache.get(date);
+  dayCache.set(date, text);
+  if (!text && before === "") return daySaving; // комментария не было и нет — файл не создаём
+  const rel = E.dayFile(date), doc = E.dayDoc(date, text);
+  daySaving = daySaving.then(() => store.writeJSON(rel, doc)).then(() => { Services.obs.notifyObservers(null, "lumi-time-day-saved", date); E.daySaved(); });
+  return daySaving;
+}
+// поле комментария дня: само сохраняется (через 0,6 с после ввода, при уходе из поля и по flush()); .flush() — для закрытия окошка.
+// text — уже известное содержимое (журнал), без него поле читает файл; битый файл не перезаписывается (поле заблокировано)
+export function commentField(date, { text, rows = 3, placeholder = t("Комментарий к дню…") } = {}) {
+  const ta = h("textarea", { rows, maxLength: 4000, placeholder, "aria-label": t("Комментарий к дню") }), err = h("p", { class: "lt-error", hidden: true });
+  let dirty = false, timer = null, ok = text != null;
+  const fail = m => { err.textContent = m; err.hidden = !m; };
+  const flush = async () => {
+    clearTimeout(timer); timer = null;
+    if (!dirty || !ok) return;
+    dirty = false;
+    try { await saveDayComment(date, ta.value); fail(""); } catch (e) { fail(t("Не сохранилось: {0}", e.message ?? e)); }
+  };
+  ta.addEventListener("input", () => { dirty = true; clearTimeout(timer); timer = setTimeout(flush, 600); });
+  ta.addEventListener("blur", flush);
+  if (ok) ta.value = text;
+  else {
+    ta.disabled = true;
+    readDayComment(date).then(v => { if (!dirty) ta.value = v; ok = true; ta.disabled = false; ta.dispatchEvent(new CustomEvent("lt-ready")); },
+      e => fail(t("Файл дня не читается ({0}): {1}. Он не будет перезаписан.", E.dayFile(date), e.message ?? e)));
+  }
+  const el = h("div", { class: "lt-cfield" }, ta, err);
+  el.flush = flush; el.textarea = ta;
+  return el;
 }
 
 // ---------- Журнал ----------
 function journalView(root) {
   let shown = 14, editing = null; // editing — id записи, чья строка сейчас форма правки
+  // задачи дня (постоянные задачи с отметкой за этот день) и комментарий дня; пустой день — без блока. Комментарий — из dayCache, свежее читает refresh()
+  function dayBlock(date) {
+    const S = E.data, tasks = S.settings.dailyEnabled && !S.dailyError ? S.daily.tasks.filter(k => k.created <= date && E.wasOnDay(S.daily, k, date)) : [], text = dayCache.get(date) ?? "";
+    if (!tasks.length && !text) return null;
+    return h("div", { class: "lt-dayblock" },
+      tasks.length > 0 && h("ul", { class: "lt-tasks" }, tasks.map(k => { const m = S.daily.marks[date]?.[k.id]; return h("li", { class: m === 1 ? "lt-done" : m === 0 ? "lt-no" : "" },
+        h("label", {}, h("input", { type: "checkbox", checked: m === 1, title: m === 0 ? t("не сделал") : "", on: { change: e => E.dailyMark(k.id, date, e.target.checked ? 1 : null) } }),
+          dailyIcon(k.icon), h("span", { text: k.name }))); })),
+      commentField(date, { text, rows: Math.min(6, Math.max(2, text.split("\n").length)) }));
+  }
+  // свежие комментарии показанных дней из файлов (их могла поменять синхронизация или окошко в другой странице)
+  let gen = 0, stopped = false; // stopped: панель сменилась — отложенная перерисовка чужое тело не трогает
+  async function refresh() {
+    const my = ++gen, dates = E.journalDays().slice(0, shown).map(d => d.date);
+    await daySaving;
+    let changed = false;
+    for (const date of dates) { try { const before = dayCache.get(date); if (await readDayComment(date) !== before) changed = true; } catch (e) { /* битый файл дня — не показываем */ } }
+    if (my == gen && changed && !stopped && !root.contains(document.activeElement)) render();
+  }
   const p2 = n => String(n).padStart(2, "0");
   const localInput = ms => { const d = new Date(ms); return `${E.localDate(ms)}T${p2(d.getHours())}:${p2(d.getMinutes())}`; }; // значение datetime-local
   // форма правки записи: тип, тема, длительность, начало; «Сохранить» / «Отмена» / «Удалить» (вторым нажатием)
@@ -495,7 +630,8 @@ function journalView(root) {
       E.pendingCount() > 0 && h("button", { text: t("Повторить запись ({0})", E.pendingCount()), on: { click: () => E.flushJournal() } }),
       days.length ? days.slice(0, shown).map(d => h("div", { class: "lt-day" },
         h("div", { class: "lt-day-head" }, h("b", { text: dateTitle(d.date, { weekday: "short", day: "numeric", month: "long", year: "numeric" }) }),
-          h("span", { class: "lt-dim", text: d.breakMs ? t("фокус {0} · перерывы {1}", clockOf(d.focusMs), clockOf(d.breakMs)) : t("фокус {0}", clockOf(d.focusMs)) })),
+          h("span", { class: "lt-dim", text: [t("фокус {0}", clockOf(d.focusMs)), d.breakMs > 0 && t("перерывы {0}", clockOf(d.breakMs)), d.pauseMs > 0 && t("паузы {0}", clockOf(d.pauseMs))].filter(Boolean).join(" · ") })),
+        dayBlock(d.date),
         h("table", { class: "lt-table" },
           h("thead", {}, h("tr", {}, [t("Тип"), t("Режим"), t("Тема"), t("Время"), t("Пауза"), t("Итог"), ""].map(lb => h("th", { text: lb })))),
           h("tbody", {}, d.rows.map(({ record: r, ms, pausedMs }) => editing == r.id && !formShown.has(r.id) && formShown.add(r.id)
@@ -511,67 +647,11 @@ function journalView(root) {
     );
   }
   render();
-  return { update(kind) { if (kind != "settings" && !root.contains(document.activeElement) && !(editing && E.data.records.some(r => r.id == editing))) render(); } };
+  refresh();
+  return { stop() { stopped = true; gen++; }, update(kind) {
+    if (kind != "settings" && !root.contains(document.activeElement) && !(editing && E.data.records.some(r => r.id == editing))) render();
+    if (kind == "day" || kind == "journal" || kind == "load") refresh();
+  } };
 }
 
-// ---------- День (Daily Log): задачи-чекбоксы и комментарии на каждый день ----------
-function dayView(root) {
-  let date = E.localDate(E.now()), day = null, error = null, saving = Promise.resolve();
-  const empty = d => ({ version: 1, date: d, tasks: [], comments: [] });
-  const valid = v => v && typeof v == "object" && Array.isArray(v.tasks) && Array.isArray(v.comments);
-  async function load(d) {
-    date = d; error = null; day = null;
-    try {
-      const v = await store.readJSON(E.dayFile(d), null);
-      if (v && !valid(v)) throw new Error(t("неизвестный формат"));
-      if (d == date) day = v ?? empty(d);
-    } catch (e) { error = t("Файл дня не читается ({0}): {1}. Он не будет перезаписан.", E.dayFile(d), e.message ?? e); }
-    render();
-  }
-  const save = () => {
-    const snap = plain(day), rel = E.dayFile(snap.date);
-    saving = saving.then(() => store.writeJSON(rel, snap)).catch(e => { error = t("Не сохранилось: {0}", e.message ?? e); render(); });
-    return saving;
-  };
-  const change = fn => { fn(day); save(); render(); };
-  function render() {
-    const today = E.localDate(E.now()), focus = E.journalDays().find(d => d.date == date);
-    const done = day ? day.tasks.filter(t => t.done).length : 0, total = day?.tasks.length ?? 0, pct = total ? Math.round(done / total * 100) : 0;
-    const newTask = h("input", { type: "text", class: "lt-grow", placeholder: t("Новая задача — Enter"), maxLength: 500,
-      on: { keydown: e => { if (e.key == "Enter" && newTask.value.trim()) { const text = newTask.value.trim(); change(d => d.tasks.push({ id: crypto.randomUUID(), text, done: false })); root.querySelector(".lt-new-task")?.focus(); } } } });
-    newTask.classList.add("lt-new-task");
-    const note = h("textarea", { rows: 3, placeholder: t("Комментарий к дню… (Ctrl+Enter — добавить)"), maxLength: 4000,
-      on: { keydown: e => { if (e.key == "Enter" && e.ctrlKey) addNote(); } } });
-    const addNote = () => { const text = note.value.trim(); if (text) change(d => d.comments.push({ id: crypto.randomUUID(), text, at: E.now() })); };
-    fill(root, 
-      h("div", { class: "lt-period" },
-        h("button", { class: "lt-nav-arrow", title: t("Предыдущий день"), text: "‹", on: { click: () => load(E.shiftDate(date, -1)) } }),
-        h("b", { class: "lt-period-title", text: dateTitle(date, { weekday: "long", day: "numeric", month: "long" }) + (date == today ? t(" · сегодня") : "") }),
-        h("button", { class: "lt-nav-arrow", title: t("Следующий день"), text: "›", on: { click: () => load(E.shiftDate(date, 1)) } }),
-        date != today && h("button", { class: "lt-link", text: t("Сегодня"), on: { click: () => load(today) } })),
-      h("div", { class: "lt-cards" },
-        h("div", { class: "lt-card lt-card-main" }, h("small", { text: t("Задачи") }), h("b", { text: `${done} / ${total}` }),
-          h("div", { class: "lt-goal-track" }, h("div", { class: "lt-goal-fill", style: `width:${pct}%` }))),
-        h("div", { class: "lt-card" }, h("small", { text: t("Фокус за день") }), h("b", { text: clockOf(focus?.focusMs ?? 0) }))),
-      error && h("p", { class: "lt-error", text: error }),
-      day && h("h3", { text: t("Задачи") }),
-      day && h("ul", { class: "lt-tasks" }, day.tasks.map((tk, i) => h("li", { class: tk.done ? "lt-done" : "" },
-        h("label", {}, h("input", { type: "checkbox", checked: tk.done, on: { change: e => { E.playCheckSound(e.target.checked); change(d => (d.tasks[i].done = e.target.checked)); } } }),
-          h("span", { text: tk.text })),
-        h("button", { class: "lt-x", title: t("Удалить задачу"), text: "×", on: { click: () => change(d => d.tasks.splice(i, 1)) } })))),
-      day && h("div", { class: "lt-row" }, newTask),
-      day && h("h3", { text: t("Комментарии") }),
-      day && h("div", { class: "lt-comments" }, day.comments.map((c, i) => h("div", { class: "lt-comment" },
-        h("small", { class: "lt-dim", text: new Date(c.at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }) }),
-        h("p", { text: c.text }),
-        h("button", { class: "lt-x", title: t("Удалить комментарий"), text: "×", on: { click: () => change(d => d.comments.splice(i, 1)) } })))),
-      day && note,
-      day && h("button", { class: "lt-add", text: t("Добавить комментарий"), on: { click: addNote } }),
-    );
-  }
-  root.lumiDay = { load: d => load(d), get: () => day, saved: () => saving }; // для проверок
-  load(date);
-  return { update(kind) { if (kind == "journal" && !root.contains(document.activeElement)) render(); } };
-}
-
-const VIEWS = { settings: settingsView, stats: statsView, journal: journalView, day: dayView };
+const VIEWS = { settings: settingsView, stats: statsView, journal: journalView };

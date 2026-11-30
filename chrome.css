@@ -1,9 +1,12 @@
 /* Luminoctis — мод для Zen Browser 1.24b. Tokyo Night, compact mode, окно сайта вплотную к краям, серые выгруженные вкладки; рейка (см. js/); вкладки полосой сверху. */
 
+/* Файл из двух @scope. «Общие» (:root) — цвета и оформление, они нужны и Little Zen (маленькое окно Zen 1.25, [zen-little-window] на корне): токены, цвета адресной строки, меню, стекло, GX, Библиотека. «Раскладка» (:root:not([zen-little-window])) — рейка, полоса вкладок, Compacting, Home, сдвиги сайта и всё, что задаёт положение и размеры: Little Zen остаётся с родной раскладкой Zen. Корень везде :scope, а не :root. */
+@scope (:root) {
+
 /* ---------- 1. Палитра (17 токенов) ----------
  * Значения ниже — Tokyo Night, запасные: js/lumi-palette.sys.mjs ставит цвета выбранной палитры
  * (и правки пользователя) инлайн-стилем на :root, они перекрывают эти. Все цвета мода — только через токены. */
-:root {
+:scope {
   /* слои: окно → рейка и вкладки → поверхности → выбранное */
   --lumi-bg0: #16161e;     /* фон окна, полоса вкладок, панель адреса; текст на акценте */
   --lumi-bg1: #1a1b26;     /* рейка, вкладки, меню */
@@ -53,9 +56,14 @@
   --focus-outline-color: var(--lumi-accent) !important;
   --color-accent-primary: var(--lumi-accent) !important;
 }
+/* светлая своя тема: атрибут ставит paint(); inline !important из JS не перебьёт !important пользовательской таблицы */
+:scope[lumi-light] { --toolbar-color-scheme: light !important; }
+/* Zen красит #browser в color-scheme: light, если у пространства светлый градиент (атрибут zen-should-be-dark-mode=false, свежий профиль);
+ * значки панели от этого чёрные на нашей тёмной полосе. Схема — только по палитре мода (paint() в js/lumi-palette.sys.mjs) */
+:scope #browser { color-scheme: var(--toolbar-color-scheme) !important; }
 /* Цвет пространства Zen (свой градиент в «Цвете пространства») пишет инлайн-стилем прямо на свои подложки, а не на :root —
  * без этого он просвечивал в щелях вокруг вкладок и рейки, а в прозрачном режиме закрывал стекло (2026-11-10, Zen 1.24) */
-:root:not([lumi-home-live="site"]) :is(#zen-browser-background, .zen-toolbar-background) { /* под сайтом с Zen Internet родные слои Zen оставлены намеренно (раздел 14) */
+:scope:not([lumi-home-live="site"]) :is(#zen-browser-background, .zen-toolbar-background) { /* под сайтом с Zen Internet родные слои Zen оставлены намеренно (раздел 14) */
   --zen-main-browser-background: var(--lumi-bg0) !important;
   --zen-main-browser-background-toolbar: var(--lumi-bg0) !important;
   --zen-main-browser-background-old: var(--lumi-bg0) !important;
@@ -64,6 +72,8 @@
 
 ::selection { background: color-mix(in srgb, var(--lumi-accent) 35%, transparent); }
 
+}
+@scope (:root:not([zen-little-window])) {
 /* Вкладки: высота ~28px, выбранная — тёмно-синяя с акцентом */
 #tabbrowser-tabs {
   --tab-min-height: 28px !important;
@@ -78,6 +88,8 @@
   &:not([visuallyselected]) .tab-label { color: color-mix(in srgb, var(--lumi-fg) 80%, var(--lumi-dim)); }
 }
 
+}
+@scope (:root) {
 /* Адресная строка */
 /* поле — .urlbar-background (id у него нет); Zen красит его --zen-toolbar-element-bg !important — перебиваем цветом (не shorthand: остаётся полосатый фон «управляется роботом»).
  * В прозрачном режиме surface/raised уже стекло общей прозрачности (lumi-palette.sys.mjs) — своей альфы нет */
@@ -91,17 +103,23 @@
   outline: 1px solid var(--lumi-accent) !important; outline-offset: -1px !important;
 }
 #urlbar-input, #urlbar .urlbar-input { color: var(--lumi-fg) !important; }
+}
+@scope (:root:not([zen-little-window])) {
 /* выбор поисковика — первым слева, за ним кнопка «скопировать ссылку» Zen (у неё order: -1) */
 #urlbar .searchmode-switcher {
   order: -2 !important;
   /* с browser.urlbar.unifiedSearchButton.always Firefox на открытом сайте рисует лупу — оставляем значок поисковика */
   --button-icon-content: initial !important;
 }
+}
+@scope (:root) {
 .urlbarView-row[selected] { background: var(--lumi-raised) !important; }
 .urlbarView-url, .urlbarView-action { color: var(--lumi-cyan) !important; }
 
+}
+@scope (:root:not([zen-little-window])) {
 /* ---------- 3. Окно сайта вплотную к правому и нижнему краю ---------- */
-:root:not([inDOMFullscreen="true"]):not([popup-window]) {
+:scope:not([inDOMFullscreen="true"]):not([popup-window]) {
   & #zen-tabbox-wrapper {
     margin-right: 0 !important;
     margin-bottom: 0 !important;
@@ -117,7 +135,7 @@
  * Здесь то же раскрытие, пока мышь над панелью вкладок или над самой полосой. Если полоса вкладок прячется (compacting) и выехала —
  * [lumi-show-tabstrip] (js/lumi-compact.uc.js) — адресная строка раскрыта вместе с ней, даже пока мышь ещё в горячей зоне у края. */
 @media -moz-pref('zen.view.compact.hide-toolbar') {
-  :root[zen-compact-mode='true']:not([zen-single-toolbar='true']):not([customizing]):not([inDOMFullscreen='true']):is(:has(#lumi-tabstrip:hover, #zen-appcontent-navbar-wrapper:hover), [lumi-show-tabstrip]) {
+  :scope[zen-compact-mode='true']:not([zen-single-toolbar='true']):not([customizing]):not([inDOMFullscreen='true']):is(:has(#lumi-tabstrip:hover, #zen-appcontent-navbar-wrapper:hover), [lumi-show-tabstrip]) {
     & #zen-appcontent-navbar-wrapper {
       height: var(--zen-toolbar-height-with-bookmarks) !important;
       overflow: inherit !important;
@@ -203,7 +221,7 @@
   color: var(--lumi-fg);
 
   & button { -moz-window-dragging: no-drag; appearance: none; cursor: default; }
-  :root[inDOMFullscreen="true"] & { display: none; }
+  :scope[inDOMFullscreen="true"] & { display: none; }
 }
 /* Свечение при наведении — как у «L»; общее для всех кнопок рейки */
 #lumi-rail {
@@ -216,6 +234,32 @@
   background: var(--lumi-yellow); pointer-events: none;
 }
 #lumi-logo[lumi-tasks="late"]::before { background: var(--lumi-red); }
+
+/* Идёт синхронизация (js/lumi-rail.uc.js, pref luminoctis.sync.state = busy): «L» остаётся, по контуру подложки по часовой бежит линия цвета акцента.
+ * Маленький SVG 40×40 (path по контуру подложки, pathLength=100): бежит stroke-dashoffset — без filter/blur и больших слоёв; хвост и «свечение» — слои шире и бледнее.
+ * Контур — свойство d: скруглённый квадрат (радиус подложки 11px, штрих на 1px внутри) или в GX квадрат с двумя срезами 6px (--gx-cut; в d переменная не работает — числа внутри). */
+#lumi-logo .lumi-sync-edge {
+  display: none; position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none;
+  fill: none; stroke: var(--lumi-accent); stroke-linecap: round; stroke-linejoin: round;
+  & path {
+    d: path("M20 -0.5H29A11.5 11.5 0 0 1 40.5 11V29A11.5 11.5 0 0 1 29 40.5H11A11.5 11.5 0 0 1 -0.5 29V11A11.5 11.5 0 0 1 11 -0.5Z"); /* по середине кольца «Home открыта» (box-shadow 1px снаружи плитки 11px): линия бежит ровно по подсветке */
+    animation: lumi-sync-run 1.6667s steps(50) infinite; /* 30 к/с: на мониторе 144–240 Гц плавный ход перерисовывал бы значок каждый кадр */
+  }
+  /* слои бегут вместе: голова у всех на одном месте (сдвиг = разница длин, как отрицательная задержка по кругу); задержки кратны шагу 33,3 мс — слои шагают в один кадр */
+  & .track { stroke-width: 2; opacity: 0.28; animation: none; }
+  & .tail { stroke-dasharray: 40 60; stroke-width: 2; opacity: 0.5; animation-delay: -1.2667s; }
+  & .glow { stroke-dasharray: 18 82; stroke-width: 6; opacity: 0.22; animation-delay: -1.6333s; }
+  & .head { stroke-dasharray: 16 84; stroke-width: 2.6; }
+}
+:scope #lumi-logo .lumi-sync-edge path { d: path("M20 1H39V33.59L33.59 39H1V6.41L6.41 1Z"); }
+#lumi-logo[lumi-syncing] .lumi-sync-edge { display: block; }
+@keyframes lumi-sync-run { to { stroke-dashoffset: -100; } } /* по часовой: путь начинается сверху по центру и идёт вправо */
+@media (prefers-reduced-motion: reduce) {
+  /* без бега — спокойная подсвеченная обводка */
+  #lumi-logo .lumi-sync-edge path:not(.track, .glow) { display: none; }
+  #lumi-logo .lumi-sync-edge :is(.track, .glow) { animation: none; stroke-dasharray: none; opacity: 0.8; }
+  #lumi-logo .lumi-sync-edge .glow { opacity: 0.2; }
+}
 
 /* Кнопка Библиотеки Zen под «L» — в стиле кнопок пространств. Клик — Библиотека на «Пространствах» (js/lumi-rail.uc.js) */
 #lumi-spaces-button {
@@ -333,7 +377,7 @@
   background: color-mix(in srgb, color-mix(in srgb, var(--lumi-solid) 70%, #000) 50%, transparent);
   -moz-window-dragging: no-drag;
 }
-:root[lumi-glass] :is(#lumi-pin-backdrop, #lumi-time-backdrop) { background: color-mix(in srgb, color-mix(in srgb, var(--lumi-solid) 70%, #000) 30%, transparent); }
+:scope[lumi-glass] :is(#lumi-pin-backdrop, #lumi-time-backdrop) { background: color-mix(in srgb, color-mix(in srgb, var(--lumi-solid) 70%, #000) 30%, transparent); }
 #lumi-pin-frame, #lumi-time-frame {
   position: absolute; z-index: 11;
   inset: var(--lumi-pin-y) auto var(--lumi-pin-y) var(--lumi-pin-x); width: var(--lumi-pin-w);
@@ -389,17 +433,19 @@
 
 /* Мини-окно таймера LumiTime (js/lumi-rail.uc.js, openMini): рамка и затемнение — как у мини-окна закрепа (общие правила выше), внутри — home/time.html?mini=1.
  * Над скрытой вкладкой LumiTime целиком ([lumi-passive]) затемнения нет и клики проходят к большой странице. */
-:root[lumi-glass] #lumi-time-backdrop[lumi-passive], #lumi-time-backdrop[lumi-passive] { background: none; pointer-events: none; animation: none; } /* :root[lumi-glass] — иначе стекловое правило (30% тёмного) выше по специфичности и большой LumiTime затемнён */
+:scope[lumi-glass] #lumi-time-backdrop[lumi-passive], #lumi-time-backdrop[lumi-passive] { background: none; pointer-events: none; animation: none; } /* :root[lumi-glass] — иначе стекловое правило (30% тёмного) выше по специфичности и большой LumiTime затемнён */
 #lumi-time-frame[lumi-passive] { background: color-mix(in srgb, var(--lumi-surface) 38%, transparent); backdrop-filter: blur(32px) saturate(1.2); } /* над большой страницей LumiTime — стекло, без затемнения */
-:root[lumi-light] #lumi-time-frame[lumi-passive] { background: color-mix(in srgb, var(--lumi-surface) 84%, transparent); } /* светлая тема: плотнее, как панель страницы (home/time.css) */
+:scope[lumi-light] #lumi-time-frame[lumi-passive] { background: color-mix(in srgb, var(--lumi-surface) 84%, transparent); } /* светлая тема: плотнее, как панель страницы (home/time.css) */
+#lumi-time-backdrop { z-index: 15; } /* над окошком закрепа (панель 12, ручка 13) и Glance (14): LumiTime ложится поверх открытого закрепа, не закрывая его */
 #lumi-time-frame {
+  z-index: 16;
   bottom: auto; width: 340px; height: min(940px, calc(100% - 2 * var(--lumi-pin-y))); /* почти вдвое выше прежних 486px: внутри весь главный вид LumiTime, лишнее прокручивается */
   display: flex; flex-direction: column; overflow: hidden;
   & iframe { flex: 1; min-height: 0; width: 100%; border: 0; display: block; background: transparent; }
   & .lumi-pin-head { flex-shrink: 0; }
   /* под рамкой размытие: Firefox размывает только интерфейс (Home — chrome-страница). Над обычным сайтом (другой процесс) он не размыт, поэтому js ставит [lumi-over-site] и под цветом палитры идёт непрозрачная подложка --lumi-solid, как у #lumi-pin-frame в стекле */
   backdrop-filter: blur(32px);
-  :root:not([lumi-site-blur]) &[lumi-over-site] { background: linear-gradient(var(--lumi-surface), var(--lumi-surface)) var(--lumi-solid); backdrop-filter: none; }
+  :scope:not([lumi-site-blur]) &[lumi-over-site] { background: linear-gradient(var(--lumi-surface), var(--lumi-surface)) var(--lumi-solid); backdrop-filter: none; }
   & .lumi-time-full {
     appearance: none; height: 28px; padding: 0 10px; border: none; border-radius: 8px; background: none;
     font: inherit; font-size: 12px; color: var(--lumi-muted);
@@ -520,7 +566,7 @@
  * Шестерёнка — родная кнопка Firefox «Настройки» (#preferences-button), значок даёт Zen. Слева от неё — «⋯»: свой виджет
  * #lumi-appmenu-button (js/lumi-toolbar.sys.mjs; открывает родное меню Zen/Firefox, js/lumi-appmenu.uc.js); скрытые в настройках пункты — [lumi-hidden]. */
 /* Точка на шестерёнке, пока найдено обновление мода (атрибут ставит js/lumi-update.uc.js) */
-:root[lumi-update] #preferences-button { position: relative;
+:scope[lumi-update] #preferences-button { position: relative;
   &::after { content: ""; position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--lumi-accent); pointer-events: none; } }
 #PanelUI-button { display: none !important; } /* родная «⋯» не настраивается — вместо неё виджет #lumi-appmenu-button */
 #lumi-appmenu-button { list-style-image: url("chrome://browser/skin/zen-icons/menu.svg"); }
@@ -535,7 +581,7 @@
  * работает как прежде (пространства, контейнеры, Essentials, выгрузка), но спрятан за край окна. */
 /* Режим «Настроить панель» (customizing) тоже прячет: иначе тулбокс возвращается в поток шириной ~186px и сдвигает полосу и адресную строку вправо
  * (панели настройки лежат вне него, значки таскаются между #nav-bar и «⋯» как обычно) */
-:root:not([inDOMFullscreen="true"]) #navigator-toolbox {
+:scope:not([inDOMFullscreen="true"]) #navigator-toolbox {
   position: fixed !important; top: 0 !important; bottom: 0 !important; left: -10000px !important; /* bottom: без высоты список вкладок Zen бесконечно переключает overflow/underflow (~0.6 CPU) */
   opacity: 0 !important; pointer-events: none !important;
   /* Zen считает место под свою панель по ширине #navigator-toolbox (например, сдвиг сайта при открытой
@@ -549,7 +595,9 @@ zen-library {
   max-width: calc(100vw - 56px);
 }
 #zen-appcontent-wrapper { margin-left: 8px !important; }
-:root[inDOMFullscreen="true"] #lumi-tabstrip { display: none; }
+:scope[inDOMFullscreen="true"] #lumi-tabstrip { display: none; }
+/* всплывающее окно сайта (вход через Google и т.п.): вкладок в нём нет, заголовок окна — системный */
+:scope[popup-window] #lumi-tabstrip { display: none; }
 
 #lumi-tabstrip {
   /* Закон Фиттса: полоса прижата к верхнему краю окна, вкладки, «+» и кнопки окна кликаются от самого края (y=0),
@@ -777,6 +825,7 @@ img[lumi-dot] { background: radial-gradient(circle at center, color-mix(in srgb,
   & .lumi-fr-close { background-image: url("chrome://global/skin/icons/close.svg"); opacity: 0.8; }
   & .lumi-fr-unload { background-image: url("chrome://browser/skin/zen-icons/unpin.svg"); background-size: 13px; opacity: 0.8; } /* родной значок Zen «выгрузить/сбросить» */
   &[pending] .lumi-fr-unload { visibility: hidden; }
+  :scope[lumi-no-unload-btn] & .lumi-fr-unload { display: none; } /* luminoctis.tabs.unload-button выключен */
   & .lumi-fr-audio { display: none; background-image: url("chrome://global/skin/media/audio.svg"); }
   &[soundplaying] .lumi-fr-audio, &[muted] .lumi-fr-audio { display: block; }
   &[muted] .lumi-fr-audio { background-image: url("chrome://global/skin/media/audio-muted.svg"); }
@@ -833,15 +882,18 @@ img[lumi-dot] { background: radial-gradient(circle at center, color-mix(in srgb,
 }
 #nav-bar { padding-inline-end: 8px !important; } /* кнопки окна ушли в полосу — шестерёнке нужен отступ от края */
 
+}
+@scope (:root) {
 /* ---------- 11. Все меню и всплывающие панели браузера — в стиле мода ----------
  * Меню рейки и закрепа, меню вкладки, страницы, адресной строки, панелей, меню «⋯» и остальные: фон, рамка, скругление,
  * отступы, наведение и черты — из токенов палитры, без прозрачной подложки Windows (в прозрачном режиме — с ней, раздел 14). Выпадающие списки сайтов (<select>) — в цветах сайта. */
-:root {
+:scope {
   --arrowpanel-menuitem-border-radius: 8px !important;
   --arrowpanel-menuitem-padding-block: 7px !important;
   --arrowpanel-menuitem-padding-inline: 10px !important;
 }
-:is(menupopup, panel):not(#ContentSelectDropdown > menupopup) {
+/* #autoscroller (значок прокрутки средней кнопкой) — тоже panel: в стиле мода он был квадратом без значка, оставляем родной вид Zen */
+:is(menupopup, panel):not(#ContentSelectDropdown > menupopup, #autoscroller) {
   appearance: none !important;
   --panel-background-color: var(--lumi-surface) !important; /* ею рисуется фон меню (popup.css) */
   --panel-text-color: var(--lumi-fg) !important;
@@ -849,7 +901,7 @@ img[lumi-dot] { background: radial-gradient(circle at center, color-mix(in srgb,
   --panel-border-radius: 12px !important;
   --panel-box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5) !important;
 }
-menupopup:not(#ContentSelectDropdown > menupopup) {
+menupopup:not(#ContentSelectDropdown > menupopup, #autoscroller) {
   --panel-padding: 6px !important;
   --menuitem-border-radius: 8px !important;
   --menuitem-padding-block: 7px !important;
@@ -871,6 +923,8 @@ menupopup:not(#ContentSelectDropdown > menupopup) {
 panel .subviewbutton:not([disabled]):is(:hover, [open]) { background-color: var(--lumi-raised) !important; }
 panel toolbarseparator { border-color: var(--lumi-line) !important; }
 
+}
+@scope (:root:not([zen-little-window])) {
 /* Переключатели со страницы настроек Luminoctis (settings/settings.html) — применяются сразу, без перезапуска */
 @media -moz-pref("luminoctis.tabs.no-grey-unloaded") {
   .lumi-tab[pending] > *, .lumi-pin[pending] img, .tabbrowser-tab:is([pending], [discarded]) .tab-content { filter: none !important; }
@@ -879,7 +933,7 @@ panel toolbarseparator { border-color: var(--lumi-line) !important; }
 
 /* ---------- 10. Панель настроек Luminoctis — как вид «edit» концепта ----------
  * Строит js/lumi-rail.uc.js, содержимое — страница settings/settings.html. Справа от рейки, поверх сайта;
- * клик мимо её не закрывает (рейкой можно пользоваться), закрывают «Готово» и Esc. */
+ * клик мимо (подложка #lumi-settings-scrim + перехват в lumi-rail.uc.js) и Esc закрывают её. */
 #lumi-settings {
   position: fixed; z-index: 4; /* как у рейки, но раньше неё в разметке: раскрытые плееры — поверх панели */
   inset: 8px auto 8px 64px;    /* рейка 8 + 48 и зазор 8 */
@@ -893,9 +947,12 @@ panel toolbarseparator { border-color: var(--lumi-line) !important; }
   transition: opacity 160ms ease-out, translate 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
   @starting-style { opacity: 0; translate: -12px 0; }
   & > iframe { display: block; width: 100%; height: 100%; border: none; }
-  :root[inDOMFullscreen="true"] & { display: none; }
+  :scope[inDOMFullscreen="true"] & { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { #lumi-settings { transition: none; } }
+/* прозрачная подложка над всем окном под панелью: клики по сайту (remote <browser>) до окна не доходят, подложка их ловит — клик мимо закрывает настройки */
+#lumi-settings-scrim { position: fixed; inset: 0; z-index: 4; /* над областью сайта (z-index 3), раньше панели и рейки в разметке */ -moz-window-dragging: no-drag; }
+:scope[inDOMFullscreen="true"] #lumi-settings-scrim { display: none; }
 
 /* ---------- 12. Compacting: рейка и полоса вкладок прячутся за край окна и выезжают у края ----------
  * Настройки luminoctis.compact.sidebar / luminoctis.compact.tabstrip (панель настроек → «Внешний вид»). Сайт занимает освободившееся место.
@@ -915,19 +972,21 @@ panel toolbarseparator { border-color: var(--lumi-line) !important; }
 #lumi-hot-left::after { inset: 0 auto 0 0; width: 2px; mask-image: linear-gradient(to bottom, transparent, #000 20%, #000 80%, transparent); }
 #lumi-hot-top::after { inset: 0 0 auto 0; height: 2px; mask-image: linear-gradient(to right, transparent, #000 20%, #000 80%, transparent); }
 :is(#lumi-hot-left, #lumi-hot-top):hover::after { opacity: 0.9; }
-:root[lumi-show-sidebar] #lumi-hot-left::after, :root[lumi-show-tabstrip] #lumi-hot-top::after { opacity: 0; }
+:scope[lumi-show-sidebar] #lumi-hot-left::after, :scope[lumi-show-tabstrip] #lumi-hot-top::after { opacity: 0; }
+/* выехавшая полоса: зона пропускает мышь — кнопки окна (свернуть / развернуть / закрыть) жмутся до самого верхнего края и угла */
+:scope[lumi-show-tabstrip] #lumi-hot-top { pointer-events: none; }
 /* только адресная строка спрятана (полоса вкладок на месте): линия у верха сайта, под полосой */
 @media -moz-pref("zen.view.compact.hide-toolbar") and (not -moz-pref("luminoctis.compact.tabstrip")) {
-  :root[zen-compact-mode="true"]:not([inDOMFullscreen="true"]) #zen-appcontent-wrapper::before {
+  :scope[zen-compact-mode="true"]:not([inDOMFullscreen="true"]) #zen-appcontent-wrapper::before {
     content: ""; position: absolute; inset: 0 0 auto 0; height: 2px; z-index: 4; pointer-events: none; opacity: 0.5;
     background: var(--lumi-accent); box-shadow: 0 0 6px var(--lumi-accent);
     mask-image: linear-gradient(to right, transparent, #000 20%, #000 80%, transparent); transition: opacity 200ms ease-out;
   }
-  :root:has(#zen-appcontent-navbar-wrapper:hover) #zen-appcontent-wrapper::before { opacity: 0; }
+  :scope:has(#zen-appcontent-navbar-wrapper:hover) #zen-appcontent-wrapper::before { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) { :is(#lumi-hot-left, #lumi-hot-top)::after, #zen-appcontent-wrapper::before { transition: none !important; } }
 @media -moz-pref("luminoctis.compact.sidebar") {
-  :root:not([inDOMFullscreen="true"]) {
+  :scope:not([inDOMFullscreen="true"]) {
     & #lumi-hot-left { display: block; }
     & #lumi-rail {
       position: fixed; top: 0; bottom: 0; left: 0; z-index: 6;
@@ -943,7 +1002,7 @@ panel toolbarseparator { border-color: var(--lumi-line) !important; }
   }
 }
 @media -moz-pref("luminoctis.compact.tabstrip") {
-  :root:not([inDOMFullscreen="true"]) {
+  :scope:not([inDOMFullscreen="true"]) {
     & #lumi-hot-top { display: block; }
     & #zen-appcontent-wrapper { position: relative; }
     & #lumi-tabstrip {
@@ -951,16 +1010,18 @@ panel toolbarseparator { border-color: var(--lumi-line) !important; }
       translate: 0 -100%; transition: translate 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
     }
     &[lumi-show-tabstrip] #lumi-tabstrip { translate: 0 0; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); }
+    /* полоса начинается на 0.57px (1 физ. пиксель) ниже края окна — кнопки окна дотягиваем вверх, чтобы мышь, упёртая в край/угол, жала их */
+    & #lumi-tabstrip .titlebar-button { margin-top: -1px !important; height: calc(var(--lumi-strip-h) + 1px) !important; }
   }
   /* выехавшая полоса сдвигает адресную строку вниз (поверх сайта, со своим фоном) — и когда строка спрятана и выезжает под полосой, и когда она на месте */
-  :root:not([inDOMFullscreen="true"]) #zen-appcontent-navbar-wrapper { transition: translate 160ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 160ms; }
-  :root[lumi-show-tabstrip]:not([inDOMFullscreen="true"]) #zen-appcontent-navbar-wrapper { translate: 0 36px; background: var(--lumi-compact-bg, var(--lumi-bg0)); }
+  :scope:not([inDOMFullscreen="true"]) #zen-appcontent-navbar-wrapper { transition: translate 160ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 160ms; }
+  :scope[lumi-show-tabstrip]:not([inDOMFullscreen="true"]) #zen-appcontent-navbar-wrapper { translate: 0 36px; background: var(--lumi-compact-bg, var(--lumi-bg0)); }
   :where(#zen-appcontent-navbar-wrapper) { position: relative; z-index: 5; } /* низкая специфичность: у спрятанной строки (absolute) остаётся своё */
 }
 /* у панели адреса Zen свой transition (height) и он бьёт наш без !important: сдвиг под полосу (translate) и от рейки (margin-left)
  * шёл рывком — при прятании строка прыгала на 36px вверх поверх уходящей полосы. Фон гаснет вместе с высотой */
 @media -moz-pref("zen.view.compact.hide-toolbar") {
-  :root:not([inDOMFullscreen="true"]) #zen-appcontent-navbar-wrapper {
+  :scope:not([inDOMFullscreen="true"]) #zen-appcontent-navbar-wrapper {
     transition: height var(--zen-hidden-toolbar-transition), background-color var(--zen-hidden-toolbar-transition),
       translate 160ms cubic-bezier(0.2, 0.8, 0.2, 1), margin-left 180ms cubic-bezier(0.2, 0.8, 0.2, 1) !important;
   }
@@ -968,7 +1029,7 @@ panel toolbarseparator { border-color: var(--lumi-line) !important; }
 /* спрятанная адресная строка (родной compact Zen) у Zen занимала 8px сверху — у верхнего края окна оставалась полоса. Теперь панель
  * лежит поверх сайта (absolute): сайт вплотную к верху окна, а её 8px остаются невидимой зоной показа (Zen раскрывает её по mouseover) */
 @media -moz-pref("zen.view.compact.hide-toolbar") {
-  :root[zen-compact-mode="true"]:not([zen-single-toolbar="true"]):not([customizing]):not([inDOMFullscreen="true"]) {
+  :scope[zen-compact-mode="true"]:not([zen-single-toolbar="true"]):not([customizing]):not([inDOMFullscreen="true"]) {
     & #zen-appcontent-wrapper { position: relative; }
     /* top 36px — высота полосы вкладок (--lumi-strip-h): спрятанная и выехавшая строка выезжает из-под полосы, а не поверх неё */
     & #zen-appcontent-navbar-wrapper { position: absolute; inset: 36px 0 auto 0; z-index: 5; }
@@ -977,7 +1038,7 @@ panel toolbarseparator { border-color: var(--lumi-line) !important; }
 }
 /* полоса вкладок спрятана (compacting) — строка у самого верха; выехавшая полоса сдвигает её вниз (translate выше) */
 @media -moz-pref("zen.view.compact.hide-toolbar") and -moz-pref("luminoctis.compact.tabstrip") {
-  :root[zen-compact-mode="true"]:not([zen-single-toolbar="true"]):not([customizing]):not([inDOMFullscreen="true"]) #zen-appcontent-navbar-wrapper { top: 0; }
+  :scope[zen-compact-mode="true"]:not([zen-single-toolbar="true"]):not([customizing]):not([inDOMFullscreen="true"]) #zen-appcontent-navbar-wrapper { top: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   #lumi-rail, #lumi-tabstrip, #zen-appcontent-navbar-wrapper { transition: none !important; }
@@ -985,14 +1046,14 @@ panel toolbarseparator { border-color: var(--lumi-line) !important; }
 
 /* ---------- 12б. Полноэкранное видео (DOM fullscreen): только сайт ----------
  * Рейка/полоса скрыты (разделы 5, 9), но у Zen #zen-appcontent-wrapper держит margin-left 8px (отступ от рейки) — слева оставалась тёмная полоса. */
-:root[inDOMFullscreen="true"] #zen-appcontent-wrapper { margin: 0 !important; }
+:scope[inDOMFullscreen="true"] #zen-appcontent-wrapper { margin: 0 !important; }
 /* и торчащий кусок адресной строки (у #urlbar свой visibility:visible поверх collapse панели) */
-:root[inDOMFullscreen="true"] :is(#zen-appcontent-navbar-wrapper, #urlbar-container, #urlbar) { display: none !important; }
+:scope[inDOMFullscreen="true"] :is(#zen-appcontent-navbar-wrapper, #urlbar-container, #urlbar) { display: none !important; }
 
 /* ---------- 12в. Рейка справа (настройка luminoctis.rail.side = right, «Рейка» в настройках; js/lumi-rail.uc.js ставит корню [lumi-rail-right]) ----------
  * Полоса вкладок идёт по всей ширине окна сверху, кнопки окна — в правом верхнем углу, как обычно; рейка — колонкой справа ПОД полосой (36px = --lumi-strip-h),
  * контент слева от неё. Зеркало слева: порядок в #browser, отступы, мини-окна у правого края области, панель настроек, библиотека, плееры, Compacting. */
-:root[lumi-rail-right]:not([inDOMFullscreen="true"]) {
+:scope[lumi-rail-right]:not([inDOMFullscreen="true"]) {
   & #lumi-rail { order: 2; margin: 36px 0 8px 0; padding-top: 8px; border-width: 0 0 1px 1px; border-radius: 0 0 0 12px; }
   & #zen-appcontent-wrapper { margin: 0 8px 0 0 !important; }
   & #lumi-tabstrip { margin-right: -56px; } /* до самого правого края окна: над рейкой (48) и зазором (8) */
@@ -1004,7 +1065,7 @@ panel toolbarseparator { border-color: var(--lumi-line) !important; }
   & .lumi-pin[unpinning] { translate: 64px 0; }
   & #lumi-pin-dropline { left: 6px; }
 }
-:root[lumi-rail-right] {
+:scope[lumi-rail-right] {
   & :is(#lumi-pin-frame, #lumi-time-frame) { left: auto; right: var(--lumi-pin-x); }
   & #tabbrowser-tabpanels > .browserSidebarContainer.lumi-pin-window { left: auto !important; right: calc(var(--lumi-pin-x) + 1px) !important; }
   & #lumi-pin-grip { left: auto; right: calc(var(--lumi-pin-x) + var(--lumi-pin-w) - 5px); }
@@ -1022,15 +1083,15 @@ panel toolbarseparator { border-color: var(--lumi-line) !important; }
 }
 @keyframes lumi-pin-in-r { from { opacity: 0; translate: 12px 0; } }
 /* RTL (Zen на арабском): кнопки окна слева, а библиотека Zen прижата к левому краю с top:1px и закрывала их — опускаем под полосу вкладок, как при рейке справа; остальное в RTL не зеркалим (docs/areas/i18n.md) */
-:root:dir(rtl):not([inDOMFullscreen="true"]) { & zen-library { top: 36px !important; } }
-@media (prefers-reduced-motion: reduce) { :root[lumi-rail-right] :is(#lumi-pin-frame, #lumi-time-frame, .lumi-pin-window) { animation: none; } }
+:scope:dir(rtl):not([inDOMFullscreen="true"]) { & zen-library { top: 36px !important; } }
+@media (prefers-reduced-motion: reduce) { :scope[lumi-rail-right] :is(#lumi-pin-frame, #lumi-time-frame, .lumi-pin-window) { animation: none; } }
 /* Compacting полосы при рейке справа: выезжает на всю ширину окна (кнопки окна — в углу над рейкой) */
 @media -moz-pref("luminoctis.compact.tabstrip") {
-  :root[lumi-rail-right]:not([inDOMFullscreen="true"]) #lumi-tabstrip { right: -56px; }
+  :scope[lumi-rail-right]:not([inDOMFullscreen="true"]) #lumi-tabstrip { right: -56px; }
 }
 /* Compacting рейки справа: прячется за правый край под полосой, горячая зона — у правого края */
 @media -moz-pref("luminoctis.compact.sidebar") {
-  :root[lumi-rail-right]:not([inDOMFullscreen="true"]) {
+  :scope[lumi-rail-right]:not([inDOMFullscreen="true"]) {
     & #lumi-hot-left { left: auto; right: 0; top: 36px; }
     & #lumi-hot-left::after { inset: 0 0 0 auto; }
     & #lumi-rail { top: 36px; bottom: 0; left: auto; right: 0; margin: 0; padding-top: 8px; translate: calc(100% + 12px) 0; }
@@ -1057,12 +1118,14 @@ panel toolbarseparator { border-color: var(--lumi-line) !important; }
 }
 @media (prefers-reduced-motion: reduce) { #lumi-hovercard { animation: none; } }
 
+}
+@scope (:root) {
 /* ---------- 14. Прозрачный режим окна (настройка luminoctis.look.window = transparent, «Внешний вид» → «Режим окна») ----------
  * Подложку окна — размытый рабочий стол (Acrylic) или обои (Mica) — рисует Windows: у Zen она включена по умолчанию
  * (widget.windows.mica, widget.windows.mica.toplevel-backdrop), обычно её закрывают непрозрачные фоны.
  * js/lumi-palette.sys.mjs ставит корню [lumi-glass] и делает фоны палитры (bg0, bg1, surface, raised) полупрозрачными
  * по ползунку «Прозрачность» — всё, что красится токенами, становится стеклом само. Здесь — то, что токенами не решается. */
-:root[lumi-glass] {
+:scope[lumi-glass] {
   --lumi-line: color-mix(in srgb, var(--lumi-fg) 14%, transparent);
   --lumi-glass-edge: color-mix(in srgb, var(--lumi-accent) 32%, transparent); /* рамки — тонкие цветные полупрозрачные линии */
   /* фон окна — один слой bg0 (#zen-main-app-wrapper); свой затемняющий слой Zen под Mica (чёрный 40%) и серый фон неактивного окна убраны */
@@ -1121,12 +1184,12 @@ panel toolbarseparator { border-color: var(--lumi-line) !important; }
  * размытых обоев рабочего стола --lumi-fb-image (одно размытие при загрузке, не каждый кадр) и их сдвиг --lumi-fb-x/y по положению окна. Картинка лежит фоном корня —
  * под всеми полупрозрачными слоями палитры, как настоящее стекло. Нет картинки — сплошной цвет палитры. Повторённый атрибут поднимает вес над `:root[lumi-home-live] { background: transparent }`
  * (раздел 15): Home и сайты «насквозь» тоже видят обои, а не чёрное. */
-:root[lumi-nofx][lumi-nofx]:not([inDOMFullscreen="true"]) {
+:scope[lumi-nofx][lumi-nofx]:not([inDOMFullscreen="true"]) {
   background: var(--lumi-fb-image, none) var(--lumi-fb-x, 0) var(--lumi-fb-y, 0) / var(--lumi-fb-w, 100vw) var(--lumi-fb-h, 100vh) no-repeat var(--lumi-solid) !important;
 }
 /* Compacting в стекле: пока панель выехала, сайт под ней не рисуется (js/lumi-compact.uc.js ставит --lumi-cut = inset() по живым прямоугольникам
  * панелей), сквозь неё видно то, что за окном (рабочий стол / в «Обоях» #lumi-home-wall). Без выехавших панелей и в непрозрачном режиме клипа нет */
-:root[lumi-glass]:not([inDOMFullscreen="true"], [lumi-site-blur]) #tabbrowser-tabpanels { clip-path: var(--lumi-cut, none); }
+:scope[lumi-glass]:not([inDOMFullscreen="true"], [lumi-site-blur]) #tabbrowser-tabpanels { clip-path: var(--lumi-cut, none); }
 /* ---------- 14б. Размытие сайта под панелями (js/lumi-site-blur.uc.js) ----------
  * backdrop-filter сайт не размывает, а обычный filter на #tabbrowser-tabpanels — да: скрипт держит скрытый <svg> с фильтром #lumi-site-blur (по feGaussianBlur
  * с подобластью на каждую открытую над сайтом панель) и вешает его на область сайтов, только пока такая панель есть. Корню он ставит [lumi-site-blur],
@@ -1141,7 +1204,7 @@ panel toolbarseparator { border-color: var(--lumi-line) !important; }
 /* меню и панели — отдельные окна: стекло им даёт подложка Windows для всплывающих окон (Zen: widget.windows.mica.popups),
  * она же рисует тень, рамку и скругление. Где её нет — меню непрозрачные: без размытия сквозь них читался бы рабочий стол.
  * Силу размытия подложки не регулирует ни Zen, ни мод; вариант «без подложки, полупрозрачная заливка» (1.0.2) пользователь отверг — без размытия хуже */
-:root[lumi-glass] :is(menupopup, panel):not(#ContentSelectDropdown > menupopup) {
+:scope[lumi-glass] :is(menupopup, panel):not(#ContentSelectDropdown > menupopup, #autoscroller) {
   @media (-moz-windows-mica-popups) {
     &:is(menupopup, panel[type="arrow"], #lumi-folder-panel, .searchmode-switcher-panel) {
       appearance: auto !important; -moz-default-appearance: menupopup;
@@ -1182,11 +1245,11 @@ zen-library :is(tab[lumi-home], tab[lumi-time-full]) { display: none !important;
   filter: blur(var(--lumi-home-blur, 24px));
 }
 /* [lumi-home-live] в стекле — и большой LumiTime насквозь (js/lumi-home-live.uc.js): тон окна вне вкладки держит тот же слой, что на Home */
-:root:is([lumi-home-wall], [lumi-home-live]:not([lumi-home-live="site"]))[lumi-glass]:not([inDOMFullscreen="true"]) #lumi-home-wall { display: block; }
+:scope:is([lumi-home-wall], [lumi-home-live]:not([lumi-home-live="site"]))[lumi-glass]:not([inDOMFullscreen="true"]) #lumi-home-wall { display: block; }
 /* стекло окна (bg0 #zen-main-app-wrapper с ползунком «Прозрачность интерфейса») лежит под обоями — повторяем его над ними,
  * иначе на Home полосы и адрес — голые обои и ползунок их не меняет. Прозрачность обоев — только у холста (wallpaper.js), тон — как везде */
-:root:is([lumi-home-wall], [lumi-home-live]:not([lumi-home-live="site"]))[lumi-glass] #lumi-home-wall::after { content: ""; position: absolute; inset: 0; background: var(--lumi-bg0); }
-:root[lumi-home-live]:not([inDOMFullscreen="true"]) {
+:scope:is([lumi-home-wall], [lumi-home-live]:not([lumi-home-live="site"]))[lumi-glass] #lumi-home-wall::after { content: ""; position: absolute; inset: 0; background: var(--lumi-bg0); }
+:scope[lumi-home-live]:not([inDOMFullscreen="true"]) {
   background: transparent !important;
   & :is(#browser, #tabbrowser-tabbox, #tabbrowser-tabpanels, .browserSidebarContainer, .browserStack, .browserContainer,
     #zen-main-app-wrapper, #zen-appcontent-wrapper, #zen-browser-background, #tabbrowser-tabpanels browser) { background: transparent !important; }
@@ -1256,6 +1319,8 @@ zen-library {
   &[lumi-glass] #placesToolbar { border-color: var(--lumi-glass-edge, var(--lumi-line)) !important; }
 }
 
+}
+@scope (:root:not([zen-little-window])) {
 /* ---------- 17. Инкогнито (приватное окно: lumi-palette ставит [lumi-private] на корень; цвета — серые / затемнённое стекло там же) ---------- */
 #lumi-logo .lumi-incognito {
   display: block; width: 26px; height: 26px; margin: 0 auto; background: var(--lumi-accent); /* у «L» color: transparent (неоновый контур) — currentColor был бы невидим; свечение filter не даст — mask срезает его вместе с фоном */
@@ -1263,8 +1328,8 @@ zen-library {
 }
 
 /* В инкогнито нет LumiTime и LumiNotes: плитка таймера на рейке и точка задач на «L» (Home и пункт ПКМ «В LumiNotes» убирают home.js и lumi-notes-capture.uc.js) */
-:root[lumi-private] #lumi-time-tile, :root[lumi-private] #lumi-notes-capture { display: none !important; }
-:root[lumi-private] #lumi-logo[lumi-tasks]::before { display: none; }
+:scope[lumi-private] #lumi-time-tile, :scope[lumi-private] #lumi-notes-capture { display: none !important; }
+:scope[lumi-private] #lumi-logo[lumi-tasks]::before { display: none; }
 
 /* ---------- 18. Эффект загрузок ----------
  * Строит js/lumi-downloads-fx.uc.js (#lumi-downloads-fx в корне окна; выключатель luminoctis.look.download-fx). Пока идёт загрузка ([run]): от кнопки загрузок
@@ -1276,17 +1341,18 @@ zen-library {
   &[hidden] { display: none; }
   &:not([run]) :is(.lumi-dlfx-track, .lumi-dlfx-lane, .lumi-dlfx-hl, .lumi-dlfx-src) { display: none; }
   & .lumi-dlfx-track { position: absolute; background: var(--lumi-accent); opacity: calc(0.18 + 0.4 * var(--lumi-dlfx-p)); }
-  & .lumi-dlfx-track.h { left: var(--lumi-dlfx-rx); width: calc(100% - var(--lumi-dlfx-rx)); top: var(--lumi-dlfx-ny); height: 1px; }
-  & .lumi-dlfx-track.v { left: var(--lumi-dlfx-rx); top: var(--lumi-dlfx-ny); height: calc(100% - var(--lumi-dlfx-ny)); width: 1px; }
+  & .lumi-dlfx-track.h { left: var(--lumi-dlfx-hl); width: calc(var(--lumi-dlfx-hr) - var(--lumi-dlfx-hl)); top: var(--lumi-dlfx-ny); height: 1px; }
+  :root[lumi-rail-right] & { --lumi-dlfx-vs: 1px; } /* рейка справа: вертикальная линия внутрь от её левого края */
+  & .lumi-dlfx-track.v { left: calc(var(--lumi-dlfx-rx) - var(--lumi-dlfx-vs, 0px)); top: var(--lumi-dlfx-ny); height: calc(100% - var(--lumi-dlfx-ny)); width: 1px; }
   /* Бегущие блики — три полосы вместо восьми: полоса-«окно» (lane, overflow:hidden; не выходит за край рейки) и в ней один длинный элемент с повторяющимся градиентом,
    * который едет на ровно один период (--P) — зацикливание бесшовное. Анимируется только transform; свечение — второй, более широкий и прозрачный слой фона (без box-shadow/filter). */
   & .lumi-dlfx-lane { position: absolute; overflow: hidden; --P: 640px; --len: 150px; --core: var(--lumi-accent); --glow: color-mix(in srgb, var(--lumi-accent) 28%, transparent); }
   & .lumi-dlfx-lane.h { top: calc(var(--lumi-dlfx-ny) - 4px); height: 9px; }
-  & .lumi-dlfx-lane.h.l { left: var(--lumi-dlfx-rx); width: calc(var(--lumi-dlfx-ox) - var(--lumi-dlfx-rx)); }
-  & .lumi-dlfx-lane.h.r { left: var(--lumi-dlfx-ox); width: calc(var(--lumi-dlfx-W) - var(--lumi-dlfx-ox)); }
-  & .lumi-dlfx-lane.v { left: var(--lumi-dlfx-rx); width: 6px; top: var(--lumi-dlfx-ny); height: calc(var(--lumi-dlfx-H) - var(--lumi-dlfx-ny)); }
+  & .lumi-dlfx-lane.h.l { left: var(--lumi-dlfx-hl); width: calc(var(--lumi-dlfx-ox) - var(--lumi-dlfx-hl)); }
+  & .lumi-dlfx-lane.h.r { left: var(--lumi-dlfx-ox); width: calc(var(--lumi-dlfx-hr) - var(--lumi-dlfx-ox)); }
+  & .lumi-dlfx-lane.v { left: calc(var(--lumi-dlfx-rx) - var(--lumi-dlfx-vs, 0px)); width: 6px; top: var(--lumi-dlfx-ny); height: calc(var(--lumi-dlfx-H) - var(--lumi-dlfx-ny)); }
   & .lumi-dlfx-hl {
-    position: absolute; will-change: transform; animation: 1.4s steps(42, end) infinite; /* 30 кадров/с: при 60 окно перерисовывается каждый кадр и GPU занят втрое больше, а на тонкой линии разницы не видно */
+    position: absolute; will-change: transform; animation: 1.4s steps(63, end) infinite; /* 45 кадров/с (решение пользователя 2026-11-29): без шагов окно перерисовывается с частотой монитора (144–240 Гц) */
     background-repeat: no-repeat;
     .h > & { top: 0; height: 9px; width: calc(100% + var(--P)); background-size: 100% 3px, 100% 9px; background-position: 0 3px, 0 0; }
     .v > & { left: 0; width: 6px; height: calc(100% + var(--P)); background-size: 3px 100%, 6px 100%; background-position: 0 0, 0 0; }
@@ -1298,11 +1364,11 @@ zen-library {
       background-image: repeating-linear-gradient(180deg, transparent 0 calc(var(--P) - var(--len)), var(--core) var(--P)), repeating-linear-gradient(180deg, transparent 0 calc(var(--P) - var(--len)), var(--glow) var(--P)); }
   }
   & .lumi-dlfx-src { position: absolute; left: calc(var(--lumi-dlfx-ox) - 18px); top: calc(var(--lumi-dlfx-oy) - 18px); width: 36px; height: 36px; box-sizing: border-box; border-radius: 50%;
-    border: 1.5px solid var(--lumi-accent); will-change: transform, opacity; animation: lumi-dlfx-src 1.8s steps(54, end) infinite; }
+    border: 1.5px solid var(--lumi-accent); will-change: transform, opacity; animation: lumi-dlfx-src 1.8s steps(81, end) infinite; } /* 45 кадров/с, как линии */
   & .lumi-dlfx-wave {
     position: absolute; width: var(--lumi-dlfx-wd); height: var(--lumi-dlfx-wd);
     left: calc(var(--lumi-dlfx-ox) - var(--lumi-dlfx-wd) / 2); top: calc(var(--lumi-dlfx-oy) - var(--lumi-dlfx-wd) / 2);
-    border-radius: 50%; animation: lumi-dlfx-wave 1s cubic-bezier(0.25, 0.45, 0.45, 1) both;
+    border-radius: 50%; animation: lumi-dlfx-wave 1s steps(6, end) both; /* 60 кадров/с: 10 отрезков кривой по 0,1 с × 6 шагов (кривая — в @keyframes) */
     background: radial-gradient(circle closest-side, transparent 0, transparent 84%,
       color-mix(in srgb, var(--lumi-accent) 16%, transparent) 91%, color-mix(in srgb, var(--lumi-accent) 70%, transparent) 98.5%, transparent 100%);
   }
@@ -1312,7 +1378,13 @@ zen-library {
 @keyframes lumi-dlfx-right { to { transform: translateX(var(--P)); } }
 @keyframes lumi-dlfx-down { to { transform: translateY(var(--P)); } }
 @keyframes lumi-dlfx-src { from { transform: scale(0.4); opacity: 0.9; } to { transform: scale(1.7); opacity: 0; } }
-@keyframes lumi-dlfx-wave { from { transform: scale(0.04); opacity: 1; } to { transform: scale(1); opacity: 0; } }
+/* волна: точки кривой cubic-bezier(0.25, 0.45, 0.45, 1) через каждые 10% (steps() заменяет кривую — поэтому она здесь, а между точками ровные шаги) */
+@keyframes lumi-dlfx-wave {
+  0% { transform: scale(0.04); opacity: 1; } 10% { transform: scale(0.2196); opacity: 0.8129; } 20% { transform: scale(0.3996); opacity: 0.6254; }
+  30% { transform: scale(0.5622); opacity: 0.4561; } 40% { transform: scale(0.6973); opacity: 0.3153; } 50% { transform: scale(0.8031); opacity: 0.2051; }
+  60% { transform: scale(0.882); opacity: 0.1229; } 70% { transform: scale(0.9377); opacity: 0.0649; } 80% { transform: scale(0.974); opacity: 0.0271; }
+  90% { transform: scale(0.9939); opacity: 0.0064; } 100% { transform: scale(1); opacity: 0; }
+}
 @media (prefers-reduced-motion: reduce) {
   #lumi-downloads-fx :is(.lumi-dlfx-lane, .lumi-dlfx-hl, .lumi-dlfx-src, .lumi-dlfx-wave) { display: none; }
   #downloads-button[lumi-dlfx-done] { background: color-mix(in srgb, var(--lumi-accent) 35%, transparent) !important; border-radius: 8px; }
@@ -1339,11 +1411,13 @@ zen-library {
 }
 @media (prefers-reduced-motion: reduce) { .lumi-pin[lumi-ping] { animation: none; } }
 
+}
+@scope (:root) {
 /* ---------- 20. Тема GX: срезанные углы и неоновое свечение (js/lumi-palette.sys.mjs ставит [lumi-gx]) ---------- */
 /* Срез ~6px у верхнего левого и нижнего правого углов. clip-path режет внешние тени, поэтому свечение — внутренняя тень (inset).
  * Не режем то, что выступает наружу или чей клик-зона больше плитки: значки закрепов (.lumi-pin-badge, Glance) — фон закрепа в ::before,
  * «L» (невидимая зона до угла окна) — плитка в ::before, точка контейнера на кнопке пространства — слева внизу. Статично, без анимаций. */
-:root[lumi-gx] {
+:scope[lumi-gx] {
   --lumi-radius: 0px;
   --gx-cut: 6px;
   --gx-clip: polygon(var(--gx-cut) 0, 100% 0, 100% calc(100% - var(--gx-cut)), calc(100% - var(--gx-cut)) 100%, 0 100%, 0 var(--gx-cut));
@@ -1351,15 +1425,18 @@ zen-library {
   --gx-glow: inset 0 0 0 1px var(--lumi-accent), inset 0 0 12px color-mix(in srgb, var(--lumi-accent) 55%, transparent);
   --gx-glow-soft: inset 0 0 10px color-mix(in srgb, var(--lumi-accent) 40%, transparent);
 }
-:root[lumi-gx] #lumi-rail { --lumi-rail-glow: var(--gx-glow); }
+:scope[lumi-gx] #lumi-rail { --lumi-rail-glow: var(--gx-glow); }
 
 /* рейка: плитки */
-:root[lumi-gx] :is(#lumi-spaces-button, #lumi-time-tile, #lumi-rail #zen-workspaces-button toolbarbutton, .lumi-player, .lumi-player-cover) {
+:scope[lumi-gx] :is(#lumi-spaces-button, #lumi-time-tile, #lumi-rail #zen-workspaces-button toolbarbutton, .lumi-player, .lumi-player-cover) {
   border-radius: 0 !important; clip-path: var(--gx-clip);
 }
 /* «L»: сама кнопка не маскируется и не режется (зона клика до угла окна не зависит от темы) — плитка со срезом и свечением в ::before позади содержимого;
  * точка задач (в обычной теме тоже ::before) здесь — слой radial-gradient в фоне плитки */
-:root[lumi-gx] #lumi-logo {
+:scope #lumi-logo { /* подложка «L» как в GX во всех темах (решение пользователя 2026-11-24): квадрат с двумя срезами, свечение внутрь */
+  --gx-cut: 6px;
+  --gx-clip: polygon(var(--gx-cut) 0, 100% 0, 100% calc(100% - var(--gx-cut)), calc(100% - var(--gx-cut)) 100%, 0 100%, 0 var(--gx-cut));
+  --gx-glow: inset 0 0 0 1px var(--lumi-accent), inset 0 0 12px color-mix(in srgb, var(--lumi-accent) 55%, transparent);
   border-radius: 0; background: transparent; box-shadow: none; isolation: isolate;
   &::before {
     content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
@@ -1370,13 +1447,13 @@ zen-library {
   &[lumi-tasks="late"]::before { background: radial-gradient(circle at calc(100% - 8px) 8px, var(--lumi-red) 4px, transparent 4.5px), var(--lumi-raised); }
   &:hover::before, &[lumi-home-open]::before { box-shadow: var(--gx-glow); }
 }
-:root[lumi-gx][lumi-private] #lumi-logo[lumi-tasks]::before { display: block; background: var(--lumi-raised); }
-:root[lumi-gx] #lumi-rail #zen-workspaces-button toolbarbutton {
+:scope[lumi-private] #lumi-logo[lumi-tasks]::before { display: block; background: var(--lumi-raised); }
+:scope[lumi-gx] #lumi-rail #zen-workspaces-button toolbarbutton {
   &[active="true"] { box-shadow: var(--gx-glow-soft); }
   &[lumi-container]::after { inset: auto auto 3px 3px !important; }
 }
 /* закрепы: фон и рамка — в ::before (значки-счётчики снаружи не режутся) */
-:root[lumi-gx] .lumi-pin {
+:scope[lumi-gx] .lumi-pin {
   isolation: isolate; border-radius: 0; background: transparent; border-color: transparent !important;
   &:hover { box-shadow: none; }
   &::before {
@@ -1386,56 +1463,63 @@ zen-library {
   &:hover::before { box-shadow: var(--gx-glow); }
   &[selected]::before { background: var(--lumi-raised); border-color: var(--lumi-accent); box-shadow: var(--gx-glow-soft); }
 }
-:root[lumi-gx][lumi-glass] .lumi-pin:not([selected])::before { border-color: var(--lumi-line); }
-:root[lumi-gx] #lumi-pin-dropline, :root[lumi-gx] #lumi-tab-dropline { border-radius: 0; }
+:scope[lumi-gx][lumi-glass] .lumi-pin:not([selected])::before { border-color: var(--lumi-line); }
+:scope[lumi-gx] #lumi-pin-dropline, :scope[lumi-gx] #lumi-tab-dropline { border-radius: 0; }
 
 /* вкладки полосы и «+» (скошенные — своя форма, не трогаем) */
 @media not -moz-pref("luminoctis.tabs.shape", "parallelogram") {
-  :root[lumi-gx] #lumi-tabstrip { --lumi-tab-radius: 0px; }
-  :root[lumi-gx] :is(.lumi-tab, #lumi-newtab-button)::before { clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px); }
+  :scope[lumi-gx] #lumi-tabstrip { --lumi-tab-radius: 0px; }
+  :scope[lumi-gx] :is(.lumi-tab, #lumi-newtab-button)::before { clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px); }
 }
-:root[lumi-gx] .lumi-tab {
+:scope[lumi-gx] .lumi-tab {
   &[selected]::before { box-shadow: var(--gx-glow); }
   &:hover:not([selected])::before { box-shadow: var(--gx-glow-soft); }
 }
-:root[lumi-gx] #lumi-newtab-button:hover::before { box-shadow: var(--gx-glow-soft); }
+:scope[lumi-gx] #lumi-newtab-button:hover::before { box-shadow: var(--gx-glow-soft); }
 
 /* панель адреса: закрытое поле; раскрытые результаты — без среза */
-:root[lumi-gx] #urlbar:not([breakout-extend]) .urlbar-background { border-radius: 0 !important; clip-path: var(--gx-clip); }
-:root[lumi-gx] #urlbar[breakout-extend] .urlbar-background { border-radius: 0 !important; }
-:root[lumi-gx] #urlbar:not([breakout-extend]) {
+:scope[lumi-gx] #urlbar:not([breakout-extend]) .urlbar-background { border-radius: 0 !important; clip-path: var(--gx-clip); }
+:scope[lumi-gx] #urlbar[breakout-extend] .urlbar-background { border-radius: 0 !important; }
+:scope[lumi-gx] #urlbar:not([breakout-extend]) {
   &:hover .urlbar-background { box-shadow: var(--gx-glow-soft) !important; }
   &[focused] .urlbar-background { box-shadow: var(--gx-glow) !important; }
 }
 
 /* мини-окна, карточки, панель настроек */
-:root[lumi-gx] :is(#lumi-pin-frame, #lumi-time-frame) { border-radius: 0; clip-path: var(--gx-clip-big); }
-:root[lumi-gx] #lumi-hovercard { border-radius: 0; clip-path: var(--gx-clip); box-shadow: var(--gx-glow-soft); }
-:root[lumi-gx] #lumi-settings { border-radius: 0; box-shadow: var(--gx-glow-soft), 0 24px 60px rgba(0, 0, 0, 0.5); }
-:root[lumi-gx] #lumi-players[open] .lumi-player { box-shadow: var(--gx-glow-soft); }
+:scope[lumi-gx] :is(#lumi-pin-frame, #lumi-time-frame) { border-radius: 0; clip-path: var(--gx-clip-big); }
+:scope[lumi-gx] #lumi-hovercard { border-radius: 0; clip-path: var(--gx-clip); box-shadow: var(--gx-glow-soft); }
+:scope[lumi-gx] #lumi-settings { border-radius: 0; box-shadow: var(--gx-glow-soft), 0 24px 60px rgba(0, 0, 0, 0.5); }
+:scope[lumi-gx] #lumi-players[open] .lumi-player { box-shadow: var(--gx-glow-soft); }
 
 /* меню и всплывающие панели */
-:root[lumi-gx] :is(menupopup, panel):not(#ContentSelectDropdown > menupopup) {
+:scope[lumi-gx] :is(menupopup, panel):not(#ContentSelectDropdown > menupopup, #autoscroller) {
   --panel-border-radius: 0px !important;
   --menuitem-border-radius: 0px !important;
   --arrowpanel-menuitem-border-radius: 0px !important;
   --panel-box-shadow: inset 0 0 14px color-mix(in srgb, var(--lumi-accent) 25%, transparent) !important;
   &::part(content) { clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
 }
+/* Little Zen в стекле: две родные сплошные панели Zen/Firefox — боковая панель закладок (Ctrl+B) и кнопка «Open in Space» — становятся полупрозрачными
+ * с тем же оттенком; плотность — как у панелей мода (--lumi-glass-a из palette: слой surface, 100 − «Прозрачность» + 15). Страница закладок внутри сама прозрачная. */
+:scope[zen-little-window][lumi-glass] #sidebar-box { background-color: color-mix(in srgb, var(--sidebar-background-color) var(--lumi-glass-a, 60%), transparent) !important; }
+:scope[zen-little-window][lumi-glass] #zen-little-window-open-in-space { background: color-mix(in srgb, var(--zen-little-window-open-background) var(--lumi-glass-a, 60%), transparent) !important; }
 
 
+
+}
+@scope (:root:not([zen-little-window])) {
 /* ==========================================================================
- * Редкий глитч (js/lumi-glitch.uc.js; выключатель luminoctis.look.tab-glitch)
- * Раз в ~100 смен вкладки на ~150 мс (стартовый глитч — всю загрузку Zen быстрыми всплесками по 150 мс, со звуком, --lumi-glitch-n): RGB-сдвиг всего окна (SVG-фильтры из #lumi-glitch, красный и голубой каналы разъезжаются),
+ * Глитч (js/lumi-glitch.uc.js; выключатель luminoctis.look.startup-glitch)
+ * При закрытии настроек на ~150 мс (стартовый глитч — всю загрузку Zen быстрыми всплесками по 150 мс, со звуком, --lumi-glitch-n): RGB-сдвиг всего окна (SVG-фильтры из #lumi-glitch, красный и голубой каналы разъезжаются),
  * рывки по 1-3 px (steps), шум и пара полос. Всё живёт только пока есть атрибут lumi-glitch на корне; потом ни фильтра, ни оверлея.
  * ========================================================================== */
 /* Стартовый глитч идёт всю загрузку Zen: Zen держит интерфейс на opacity 0 (:root[zen-before-loaded], zen-browser-ui.css), пока не восстановит сессию.
  * Пока скрипт держит на корне lumi-startup-glitch (только первое окно за запуск, pref включён, не reduced-motion), это скрытие отменено. Без атрибута всё родное. */
-:root[zen-before-loaded="true"][lumi-startup-glitch] #browser > *:not(#zen-toast-container, #zen-browser-background),
-:root[zen-before-loaded="true"][lumi-startup-glitch] #urlbar {
+:scope[zen-before-loaded="true"][lumi-startup-glitch] #browser > *:not(#zen-toast-container, #zen-browser-background),
+:scope[zen-before-loaded="true"][lumi-startup-glitch] #urlbar {
   opacity: 1 !important;
 }
-:root[lumi-glitch] {
+:scope[lumi-glitch] {
   animation: lumi-glitch-root var(--lumi-glitch-ms, 150ms) steps(1, end) var(--lumi-glitch-n, 1) both;
 }
 @keyframes lumi-glitch-root {
@@ -1471,7 +1555,7 @@ zen-library {
   0% { top: 63%; translate: -30px 0; } 40% { top: 28%; translate: 22px 0; } 75% { top: 52%; translate: -16px 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  :root[lumi-glitch] { animation: none; }
+  :scope[lumi-glitch] { animation: none; }
   #lumi-glitch { display: none; }
 }
 
@@ -1483,4 +1567,5 @@ zen-library {
 #tabbrowser-tabpanels > .browserSidebarContainer.zen-glance-background:not(.zen-glance-overlay) { filter: blur(16px); }
 @media (prefers-reduced-motion: reduce) {
   #tabbrowser-tabpanels > .browserSidebarContainer { transition: none; }
+}
 }

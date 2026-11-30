@@ -1,0 +1,22 @@
+/* Плашка «Синхронизация…» на Home (home/sync.js): сверху по центру, пока идёт синхронизация (pref luminoctis.sync.state = busy). Без размытия: вращается только кружок (transform) */
+#lumi-sync {
+  position: fixed; z-index: 5; top: 18px; inset-inline: 0; margin-inline: auto; width: max-content; max-width: calc(100% - 32px);
+  display: flex; align-items: center; gap: 9px; padding: 7px 15px 7px 11px; border-radius: 999px; pointer-events: none; user-select: none;
+  font: 13px/1 Inter, system-ui, sans-serif; color: var(--lumi-fg, #c0caf5);
+  background: color-mix(in srgb, var(--lumi-surface, #1f2335) 82%, transparent);
+  border: 1px solid color-mix(in srgb, var(--lumi-accent, #7aa2f7) 40%, transparent); box-shadow: 0 4px 14px rgb(0 0 0 / .28);
+  opacity: 0; visibility: hidden; transform: translateY(-6px);
+  transition: opacity .2s, transform .2s, visibility 0s .2s;
+  &[data-on] { opacity: 1; visibility: visible; transform: none; transition: opacity .2s, transform .2s; }
+}
+.lumi-sync-ring {
+  flex: none; width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--lumi-accent, #7aa2f7) 28%, transparent); border-top-color: var(--lumi-accent, #7aa2f7);
+}
+/* крутится только пока плашка видна (спрятанная бесконечная анимация тикает всё равно), 30 к/с: на 144–240 Гц плавный ход перерисовывал бы каждый кадр */
+#lumi-sync[data-on] .lumi-sync-ring { animation: lumi-sync-spin .9s steps(27) infinite; }
+@keyframes lumi-sync-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  #lumi-sync { transition: none; transform: none; }
+  #lumi-sync .lumi-sync-ring { animation: none !important; border-color: var(--lumi-accent, #7aa2f7); }
+}

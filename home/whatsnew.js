@@ -5,7 +5,7 @@ import { JS } from "./paths.js";
 const { t, lang } = ChromeUtils.importESModule(JS("lumi-i18n.sys.mjs"));
 const upd = ChromeUtils.importESModule(JS("lumi-update.sys.mjs"));
 const SEEN = "luminoctis.whatsnew.seen";
-const parts = v => String(v).split(".").map(n => parseInt(n) || 0);
+const parts = v => String(v).split(".").map(n => (/^\d+$/.test(n) ? +n : -1)); // "1.0.4.a" (локальная сборка) старше "1.0.4", как в lumi-update.sys.mjs
 const newer = (a, b) => { const x = parts(a), y = parts(b); for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) != (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
 
 async function init() {

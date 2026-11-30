@@ -5,6 +5,7 @@
 
 // Слушаем keydown в capture на окне: родной процесс видит нажатие раньше сайта, preventDefault не пускает его ни в страницу, ни в меню (доступ по Alt).
 (() => {
+  if (ChromeUtils.importESModule(Components.stack.filename.replace(/[^/]*$/, "lumi-paths.sys.mjs")).isLittleWindow(window)) return; // Little Zen: мод в нём ничего не делает
   const { jsUrl } = ChromeUtils.importESModule(Components.stack.filename.replace(/[^/]*$/, "lumi-paths.sys.mjs"));
   const keys = ChromeUtils.importESModule(jsUrl("lumi-keys.sys.mjs"));
   const WRAP = "luminoctis.keys.wrap";
@@ -24,8 +25,7 @@
   window.addEventListener("keydown", event => {
     if (event.isComposing || event.repeat && !event.altKey) return;
     let handled = false;
-    if (event.ctrlKey && event.altKey && event.shiftKey && !event.metaKey && event.code == "KeyD") (window.lumiDebug?.open(), handled = true); // окно отладки
-    else if (keys.matches("tabLeft", event)) (step(-1), handled = true);
+    if (keys.matches("tabLeft", event)) (step(-1), handled = true);
     else if (keys.matches("tabRight", event)) (step(1), handled = true);
     else if (event.altKey && !event.ctrlKey && !event.shiftKey && !event.metaKey && /^Digit\d$/.test(event.code)) { // Alt+цифровой блок — Alt-коды Windows, не трогаем
       const n = +event.code.slice(-1);

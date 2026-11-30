@@ -15,7 +15,8 @@
 // плюс DwmEnableBlurBehindWindow и рамка на всё окно. Без этого два слоя спорили: засвет и чёрные/серые прямоугольники при перерисовке (docs/areas/look.md).
 // Ушли с Home / свернули окно / режим окна не прозрачный — ACCENT_DISABLED.
 (() => {
-  const { jsUrl } = ChromeUtils.importESModule(Components.stack.filename.replace(/[^/]*$/, "lumi-paths.sys.mjs"));
+  const { jsUrl, isLittleWindow } = ChromeUtils.importESModule(Components.stack.filename.replace(/[^/]*$/, "lumi-paths.sys.mjs"));
+  const little = isLittleWindow(window); // Little Zen: только стекло окна (accent policy, подложка при выключенной прозрачности Windows); Home/сайты «насквозь» не нужны
   const { windowMode } = ChromeUtils.importESModule(jsUrl("lumi-palette.sys.mjs"));
   const { setGlass, glassIO, placeWallpaper } = ChromeUtils.importESModule(jsUrl("lumi-glass.sys.mjs"));
   const mica = matchMedia("(-moz-windows-mica)"); // без него Windows не рисует прозрачные пиксели окна
@@ -133,7 +134,7 @@
     wall.style.setProperty("--lumi-home-x", r.left + "px");
     wall.style.setProperty("--lumi-home-y", r.top + "px");
   }
-  const siteWant = () => Services.prefs.getBoolPref(TRANSPARENT, false) && windowMode(window) == "opaque" && mica.matches &&
+  const siteWant = () => !little && Services.prefs.getBoolPref(TRANSPARENT, false) && windowMode(window) == "opaque" && mica.matches &&
     window.windowState != window.STATE_MINIMIZED && !!api() && !selTab()?.hasAttribute("zen-essential") &&
     !document.getElementById(selTab()?.linkedPanel)?.classList.contains("lumi-pin-window");
   function update(from) {

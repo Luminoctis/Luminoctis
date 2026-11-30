@@ -20,7 +20,7 @@
   &:empty { display: none; }
   & > * { flex-shrink: 0; } /* столбец прокручивается, строки не сжимаются */
 }
-#lumi-time, #lumi-time-panel, #lumi-time-add {
+#lumi-time, #lumi-time-panel, #lumi-time-add, #lumi-time-comment {
   & button, & input, & textarea {
     font: inherit; color: var(--lumi-fg); background: var(--lumi-raised); border: 1px solid transparent; border-radius: 9px;
     box-sizing: border-box; min-height: 30px; padding: 0 10px;
@@ -56,6 +56,20 @@ body[lumi-mini] {
 .lt-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
   & .lt-title { flex: 1 0 100%; font-size: 15px; letter-spacing: .02em; }
 }
+.lt-streak { display: inline-flex; align-items: center; gap: 4px; }
+#lumi-time .lt-streak .lt-streak-end { opacity: 0; width: 0; min-width: 0; min-height: 0 !important; height: 16px; padding: 0 !important; overflow: hidden; border: 0; border-radius: 999px; font-size: 9px; line-height: 1; color: var(--lumi-muted); white-space: nowrap; }
+#lumi-time .lt-streak:is(:hover, :focus-within) .lt-streak-end, #lumi-time .lt-streak .lt-streak-end[data-armed] { opacity: 1; width: auto; padding: 0 5px !important; } /* прячется, но доступна с клавиатуры (focus-within) */
+#lumi-time .lt-streak .lt-streak-end[hidden] { display: none; }
+#lumi-time .lt-streak .lt-streak-end:hover { color: var(--lumi-red); }
+/* выбор дня (пресет дня) вместо кольца: пока он на экране, таймер скрыт */
+#lumi-time[lt-picking] :is(.lt-ring, .lt-phase, .lt-last, .lt-buttons, .lt-count, .lt-lengths) { display: none; }
+.lt-daypick[hidden] { display: none; }
+.lt-daypick { display: flex; flex-direction: column; gap: 10px; padding: 14px 0 6px; align-items: stretch;
+  & h4 { margin: 0; text-align: center; font-size: 14px; color: var(--lumi-fg); }
+  & .lt-day-btns { display: flex; flex-direction: column; gap: 6px; }
+  & .lt-day-btns button { min-height: 36px; font-size: 13px; &[aria-pressed="true"] { background: var(--lumi-raised) !important; color: var(--lumi-fg); font-weight: 600; box-shadow: inset 0 0 0 1px var(--lumi-accent); } }
+}
+#lumi-time button.lt-daychip { border: 0; cursor: pointer; min-height: 0; color: var(--lumi-accent); &:hover { color: var(--lumi-fg); } }
 .lt-chip { padding: 2px 8px; border-radius: 999px; background: var(--lumi-raised); color: var(--lumi-muted); font-size: 11px; cursor: help;
   font-variant-numeric: tabular-nums; }
 .lt-seg { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--lumi-bg1);
@@ -69,7 +83,7 @@ body[lumi-mini] {
   & svg { width: 100%; height: 100%; transform: rotate(-90deg); }
   & circle { fill: none; stroke-width: 6; }
   & .lt-track { stroke: color-mix(in srgb, var(--lumi-raised) 85%, transparent); }
-  & .lt-progress { stroke: var(--lumi-accent); stroke-linecap: round; stroke-dasharray: 100 100; transition: stroke-dashoffset .9s linear, stroke .3s; }
+  & .lt-progress { stroke: var(--lumi-accent); stroke-linecap: round; stroke-dasharray: 100 100; transition: stroke .3s; } /* дуга шагает раз в секунду: плавный переход stroke-dashoffset перерисовывал мини-окно каждый кадр над backdrop-filter — ~50% GPU */
 }
 #lumi-time[data-phase="break"] .lt-progress { stroke: var(--lt-break); }
 #lumi-time[data-paused] .lt-progress { stroke: var(--lumi-dim); }
@@ -94,12 +108,20 @@ body[lumi-mini] {
   & span:last-child { color: var(--lumi-muted); }
 }
 .lt-goals { padding-top: 8px; border-top: 1px solid var(--lt-line); display: flex; flex-direction: column; gap: 6px; }
+.lt-goals > h4:has(.lt-goal-end) { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lt-goal-end { min-height: 0 !important; padding: 1px 8px !important; font-size: 11px; text-transform: none; letter-spacing: normal; color: var(--lumi-muted); }
+.lt-goal-end:hover { color: var(--lumi-red); }
 .lt-goal-line { display: flex; justify-content: space-between; gap: 8px; font-size: 11px;
   & span:first-child { color: var(--lumi-fg); } & .lt-ahead { color: var(--lumi-green); } & .lt-behind { color: var(--lumi-yellow); } }
 .lt-goal-track { height: 5px; border-radius: 3px; background: var(--lumi-bg1); overflow: hidden; margin-top: 3px; }
 .lt-goal-fill { height: 100%; border-radius: 3px; background: var(--lumi-accent); }
 .lt-status { color: var(--lumi-red); font-size: 12px; &:empty { display: none; } }
-.lt-nav { margin-top: auto; padding-top: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+/* «Добавить комментарий»: действие (значок + подпись, без рамки раздела), не вкладка ряда */
+.lt-comment-btn { margin-top: auto; padding-top: 8px; display: flex; align-items: center; justify-content: center; gap: 6px; background: none; border: 0; color: var(--lumi-muted); font-size: 12px; cursor: pointer;
+  & svg { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  &:hover, &[aria-pressed="true"] { color: var(--lumi-fg); } }
+.lt-comment-btn + .lt-nav { margin-top: 0; padding-top: 4px; }
+.lt-nav { margin-top: auto; padding-top: 8px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; /* три раздела в один ряд: вместе с кнопкой комментария — та же высота, что прежние два ряда */
   & button { font-size: 12px; &[aria-pressed="true"] { background: color-mix(in srgb, var(--lumi-accent) 25%, var(--lumi-raised)); color: var(--lumi-fg); } }
 }
 
@@ -148,8 +170,16 @@ body[lumi-time-panel] #lumi-time-panel { translate: 0 0; opacity: 1; }
 .lt-row-label { min-width: 64px; color: var(--lumi-muted); font-size: 12px; }
 .lt-num { width: 72px; } .lt-num.lt-wide { width: 96px; }
 .lt-preset input[type="text"] { flex: 1; min-width: 120px; }
-.lt-add { align-self: flex-start; background: none !important; border: 1px dashed var(--lt-line) !important; color: var(--lumi-muted); }
-.lt-x { width: 30px; padding: 0 !important; background: none !important; color: var(--lumi-dim); &:hover { color: var(--lumi-red); } }
+.lt-add { align-self: flex-start; background: none !important; border: 1px dashed var(--lt-line) !important; color: var(--lumi-muted);
+  &:hover { color: var(--lumi-fg); border-color: var(--lumi-accent) !important; background: color-mix(in srgb, var(--lumi-accent) 10%, transparent) !important; } }
+.lt-x { width: 30px; padding: 0 !important; background: none !important; color: var(--lumi-dim); &:hover:not(:disabled) { color: var(--lumi-red); } &:disabled { opacity: .35; cursor: default; } }
+.lt-empty { margin: 0; padding: 10px 12px; text-align: center; border-radius: 10px; border: 1px dashed var(--lt-line); }
+
+/* строки списков настроек с ручкой перетаскивания (пары, пресеты, темы, цели, «Каждый день») */
+.lt-sortable { border-radius: 10px; padding: 2px 4px; }
+.lt-sortable:hover { background: color-mix(in srgb, var(--lumi-raised) 35%, transparent); }
+.lt-grip { flex: none; width: 18px; text-align: center; cursor: grab; touch-action: none; user-select: none; color: var(--lumi-dim); letter-spacing: -2px; opacity: .75; &:hover { opacity: 1; color: var(--lumi-fg); } }
+.lt-sortable.lt-drag { background: color-mix(in srgb, var(--lumi-accent) 18%, transparent); box-shadow: 0 4px 16px rgba(0, 0, 0, .3); & .lt-grip { cursor: grabbing; opacity: 1; color: var(--lumi-accent); } }
 .lt-file { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--lumi-muted); }
 .lt-sites { font-family: var(--lumi-mono, monospace) !important; }
 .lt-box { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--lumi-raised) 50%, transparent); }
@@ -165,11 +195,11 @@ body[lumi-time-panel] #lumi-time-panel { translate: 0 0; opacity: 1; }
 .lt-card-main b { color: var(--lumi-accent); }
 .lt-chart { width: 100%; height: auto; max-height: 260px; flex-shrink: 0; /* в колонке .lt-panel-body svg сжимался до 0 высоты */
   & .lt-grid { stroke: var(--lt-line); stroke-width: 1; } & .lt-axis { fill: var(--lumi-dim); font-size: 10px; }
-  & .lt-bar-focus { fill: var(--lumi-accent); } & .lt-bar-break { fill: color-mix(in srgb, var(--lumi-muted) 45%, transparent); }
+  & .lt-bar-focus { fill: var(--lumi-accent); } & .lt-bar-break { fill: color-mix(in srgb, var(--lumi-muted) 45%, transparent); } & .lt-bar-pause { fill: color-mix(in srgb, var(--lumi-fg) 60%, transparent); }
   & .lt-bar:hover rect { filter: brightness(1.2); } }
 .lt-legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; color: var(--lumi-muted);
   & span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
-  & .lt-key-focus::before { background: var(--kc, var(--lumi-accent)); } & .lt-key-break::before { background: color-mix(in srgb, var(--lumi-muted) 45%, transparent); } }
+  & .lt-key-focus::before { background: var(--kc, var(--lumi-accent)); } & .lt-key-break::before { background: color-mix(in srgb, var(--lumi-muted) 45%, transparent); } & .lt-key-pause::before { background: color-mix(in srgb, var(--lumi-fg) 60%, transparent); } }
 .lt-topics { display: flex; flex-direction: column; gap: 8px; }
 .lt-topic { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; & .lt-goal-track { grid-column: 1 / -1; } }
 
@@ -186,10 +216,10 @@ body[lumi-time-panel] #lumi-time-panel { translate: 0 0; opacity: 1; }
   & li { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-radius: 9px; background: color-mix(in srgb, var(--lumi-raised) 45%, transparent); }
   & label { flex: 1; display: flex; align-items: center; gap: 10px; cursor: pointer; min-width: 0; }
   & .lt-done span { text-decoration: line-through; color: var(--lumi-dim); } }
-.lt-comments { display: flex; flex-direction: column; gap: 6px; }
-.lt-comment { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: start; padding: 6px 6px 6px 10px; border-radius: 9px;
-  background: color-mix(in srgb, var(--lumi-raised) 45%, transparent);
-  & p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; } & small { padding-top: 1px; } }
+.lt-tasks .lt-no label span { color: var(--lumi-dim); }
+/* журнал: задачи и комментарий дня под заголовком дня */
+.lt-dayblock { display: flex; flex-direction: column; gap: 6px; & .lt-tasks li { padding: 2px 6px 2px 10px; } & .lt-ico { width: 14px; height: 14px; flex: none; } }
+.lt-cfield { display: flex; flex-direction: column; gap: 4px; & textarea { width: 100%; font-size: 12px; } }
 .lt-period-title::first-letter { text-transform: uppercase; }
 
 /* ---------- заглушка блока сайтов (home/time-block.html) ---------- */
@@ -247,6 +277,14 @@ body.lt-block {
   & .lt-add-actions { display: flex; gap: 6px; & .lt-primary { flex: 1 1 0; } }
 }
 
+/* ---------- окошко «Добавить комментарий» (один текст на день) ---------- */
+#lumi-time-comment { position: fixed; z-index: 20; width: 300px; box-sizing: border-box; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px;
+  background: color-mix(in srgb, var(--lumi-surface, #1f2335) 94%, transparent); backdrop-filter: blur(32px);
+  border: 1px solid var(--lt-line); border-radius: 14px; box-shadow: 0 12px 40px rgb(0 0 0 / .45); font-size: 13px; color: var(--lumi-fg);
+  & .lt-comment-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; & b::first-letter { text-transform: uppercase; }
+    & .lt-close { width: 28px; min-height: 28px; padding: 0; background: none; font-size: 18px; color: var(--lumi-dim); &:hover { color: var(--lumi-fg); } } }
+}
+
 /* ---------- «Каждый день»: ежедневные задачи (столбец и статистика) ---------- */
 .lt-daily { padding-top: 8px; border-top: 1px solid var(--lt-line); display: flex; flex-direction: column; gap: 4px; }
 .lt-daily-row { display: flex; align-items: center; gap: 6px; min-height: 30px;
@@ -264,9 +302,12 @@ body.lt-block {
 
 /* «Каждый день» в настройках: список с ручкой перетаскивания, значком, названием и удалением */
 .lt-dl-list { display: flex; flex-direction: column; gap: 4px; }
-.lt-dl-row { align-items: center; &.lt-dl-drag { background: color-mix(in srgb, var(--lumi-accent) 18%, transparent); border-radius: 8px; } }
-.lt-dl-grip { flex: none; width: 18px; text-align: center; cursor: grab; touch-action: none; user-select: none; color: var(--lumi-dim); letter-spacing: -2px; }
-.lt-dl-drag .lt-dl-grip { cursor: grabbing; }
+.lt-dl-row { align-items: center; }
+.lt-dl-item { display: flex; flex-direction: column; gap: 4px; }
+.lt-dl-days { display: flex; flex-wrap: wrap; gap: 4px; padding-inline-start: 58px;
+  & .lt-dl-day { min-height: 22px !important; padding: 0 9px; border-radius: 999px; font-size: 11px; color: var(--lumi-dim); background: none !important; box-shadow: inset 0 0 0 1px var(--lt-line);
+    &[aria-pressed="true"] { background: color-mix(in srgb, var(--lumi-accent) 45%, var(--lumi-raised)) !important; color: var(--lumi-fg); box-shadow: none; } } }
+#lumi-time-panel .lt-day-new { width: 100%; margin-top: 2px; }
 #lumi-time-panel .lt-dl-icon { flex: none; width: 32px; height: 32px; min-height: 0; padding: 0; display: grid; place-items: center; border-radius: 8px; color: var(--lumi-accent); & .lt-ico { margin: 0; width: 20px; height: 20px; } }
 .lt-dl-noicon { width: 14px; height: 14px; border-radius: 50%; border: 1.5px dashed var(--lumi-dim); }
 .lt-icon-pop { position: fixed; z-index: 30; width: 236px; padding: 8px; display: flex; flex-direction: column; gap: 6px; border-radius: 12px;
@@ -282,15 +323,15 @@ body.lt-block {
 
 .lt-daily-stat { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--lumi-raised) 35%, transparent); }
 .lt-daily-stat-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 10px; flex-wrap: wrap; }
-.lt-cal { display: flex; align-items: flex-start; gap: 6px; }
-.lt-cal-days { display: grid; grid-template-rows: repeat(7, 20px); gap: 3px; font-size: 10px; line-height: 20px; color: var(--lumi-dim); }
-.lt-cal-grid { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 20px); grid-auto-columns: 20px; gap: 3px; }
-#lumi-time-panel .lt-cell { width: 20px; height: 20px; min-height: 0; padding: 0; border-radius: 5px; font-size: 12px; font-weight: 700; line-height: 1; color: var(--lumi-bg0);
-  background: color-mix(in srgb, var(--lumi-raised) 70%, transparent); }
-#lumi-time-panel .lt-cell:disabled { opacity: .25; cursor: default; }
-#lumi-time-panel .lt-cell-yes { background: var(--lumi-green) !important; }
-#lumi-time-panel .lt-cell-no { background: var(--lumi-red) !important; }
-#lumi-time-panel .lt-cell-today { outline: 1px solid var(--lumi-accent); outline-offset: 1px; }
+/* отметки «Каждый день» под столбцами графика статистики (SVG внутри .lt-chart) */
+.lt-chart .lt-dc-box { fill: none; stroke: var(--lumi-dim); stroke-width: 1; }
+.lt-chart .lt-dc-yes .lt-dc-box { fill: var(--lumi-green); stroke: none; }
+.lt-chart .lt-dc-no .lt-dc-box { fill: var(--lumi-red); stroke: none; }
+.lt-chart .lt-dc-fill { fill: var(--lumi-green); pointer-events: none; }
+.lt-chart .lt-dc-mark { fill: var(--lumi-bg0); font-size: 10px; font-weight: 700; text-anchor: middle; pointer-events: none; }
+.lt-chart .lt-dc-off { opacity: .2; }
+.lt-chart .lt-dc-today .lt-dc-box { stroke: var(--lumi-accent); stroke-width: 1.5; }
+.lt-chart .lt-dc:not(.lt-dc-off):not(.lt-dc-ro) { cursor: pointer; outline: none; &:hover .lt-dc-box { filter: brightness(1.25); } &:focus-visible .lt-dc-box { stroke: var(--lumi-fg); stroke-width: 1.5; } }
 
 /* ---------- цвета тем (настройки → Темы; точка у названия темы в статистике, журнале, «Сегодня» и целях) ---------- */
 .lt-tc::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-inline-end: 7px; vertical-align: 0; background: var(--tc); }

@@ -1,13 +1,14 @@
 // ==UserScript==
-// @name           Luminoctis: редкий глитч
-// @description    Раз в ~100 смен вкладки интерфейс на ~150 мс «ломается»: RGB-сдвиг, дрожание, шум. Выключатели luminoctis.look.tab-glitch и luminoctis.look.startup-glitch (глитч идёт всю загрузку Zen первого окна, со звуком). window.lumiGlitch.run() — запустить сразу.
+// @name           Luminoctis: глитч
+// @description    При запуске браузера (всю загрузку Zen первого окна, со звуком) и при закрытии настроек интерфейс «ломается»: RGB-сдвиг, дрожание, шум. Выключатель luminoctis.look.startup-glitch. window.lumiGlitch.run() — запустить сразу.
 // ==/UserScript==
 
-// Оверлей #lumi-glitch и атрибут lumi-glitch на корне живут только на время глитча (chrome.css, «Редкий глитч»); в покое их нет совсем.
+// Оверлей #lumi-glitch и атрибут lumi-glitch на корне живут только на время глитча (chrome.css, «Глитч»); в покое их нет совсем.
 (() => {
-  const PREF = "luminoctis.look.tab-glitch", MS = 150;
-  const root = document.documentElement, t0 = Date.now();
-  let busy = false, openedAt = -1e9, timer = 0;
+  if (ChromeUtils.importESModule(Components.stack.filename.replace(/[^/]*$/, "lumi-paths.sys.mjs")).isLittleWindow(window)) return; // Little Zen: мод в нём ничего не делает
+  const MS = 150;
+  const root = document.documentElement;
+  let busy = false, timer = 0;
   // RGB-сдвиг: красный канал уезжает на d px вправо, зелёный+синий влево, склейка screen; три силы — chrome.css крутит их по steps()
   const filters = () => {
     const NS = "http://www.w3.org/2000/svg", el = (t, a, ...k) => { const e = document.createElementNS(NS, t); for (const x in a) e.setAttribute(x, a[x]); e.append(...k); return e; };
@@ -19,10 +20,10 @@
       el("feBlend", { in: "ro", in2: "co", mode: "screen" }))));
   };
   const stop = () => { clearTimeout(timer); busy = false; root.removeAttribute("lumi-glitch"); document.getElementById("lumi-glitch")?.remove(); };
-  const run = (ms = MS, { debug = false, silent = false } = {}) => {
+  const run = (ms = MS, { silent = false } = {}) => {
     if (busy) return;
     busy = true;
-    if (!silent) window.lumiSounds?.play("glitch", debug ? { force: true, ignoreFocus: true } : {}); // из окна отладки фокус у него, не у браузера
+    if (!silent) window.lumiSounds?.play("glitch");
     const fx = Object.assign(document.createElement("div"), { id: "lumi-glitch" });
     fx.append(filters(), ...["lumi-glitch-noise", "lumi-glitch-band", "lumi-glitch-band b2"].map(c => Object.assign(document.createElement("i"), { className: c })));
     const n = Math.max(1, Math.round(ms / MS)); // длиннее 150 мс — не медленное движение, а n быстрых всплесков (chrome.css крутит те же кадры n раз)
@@ -33,13 +34,6 @@
     timer = setTimeout(stop, ms + 40); // таймер, а не animationend: при reduced-motion и в свёрнутом окне анимаций нет
   };
   const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  UC_API.Windows.waitWindowLoading(window).then(() => {
-    gBrowser.tabContainer.addEventListener("TabOpen", () => { openedAt = performance.now(); });
-    gBrowser.tabContainer.addEventListener("TabSelect", () => {
-      if (!Services.prefs.getBoolPref(PREF, true) || Date.now() - t0 < 5000 || performance.now() - openedAt < 200) return;
-      if (window.lumiGlitch.rand() < window.lumiGlitch.chance && !reduced()) run();
-    });
-  });
   // Стартовый глитч: часть загрузки. Раз за запуск Zen, в первом окне (флаг — в default-ветке prefs, в профиль не пишется, живёт на процесс).
   // Zen держит интерфейс на opacity 0 (:root[zen-before-loaded]) до конца восстановления сессии; пока идёт глитч, корень несёт lumi-startup-glitch
   // и chrome.css отменяет это скрытие. Глитч стартует сразу при загрузке окна, идёт быстрыми всплесками по 150 мс и гаснет в конце всплеска после снятия
@@ -76,6 +70,6 @@
     clearTimeout(timer);
     timer = setTimeout(() => { G.endAt = Date.now(); stop(); }, end - el);
   };
-  window.lumiGlitch = { startup, startupAt: 0, zenAt: 0, endAt: 0, chance: 1 / 100, run, stop, get active() { return busy; }, rand: () => Math.random() }; // rand — подмена в проверке
+  window.lumiGlitch = { startup, startupAt: 0, zenAt: 0, endAt: 0, run, stop, get active() { return busy; } };
   startup();
 })();

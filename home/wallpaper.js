@@ -179,6 +179,7 @@ async function toggleFav(it) {
       file: name, nsfw: !!it.nsfw, added: new Date().toISOString() });
     await store.writeJSON(FAV, favs);
   }
+  Services.obs.notifyObservers(null, "lumi-wallpapers-saved", ""); // движок синхронизации (js/lumi-sync.sys.mjs) отправит изменение
 }
 export async function ban() {
   const it = current?.item;
@@ -186,6 +187,7 @@ export async function ban() {
   bans.add(key(it));
   state.queue = state.queue.filter(i => !bans.has(key(i)));
   await store.writeJSON(BANS, [...bans]).catch(e => console.error("LumiHome: бан:", e)); /* l10n-skip */
+  Services.obs.notifyObservers(null, "lumi-wallpapers-saved", "");
   await next();
 }
 export function openSource() {
@@ -498,7 +500,18 @@ prefs.addObserver(ACCENT, onPref);
 const onLook = () => { if (hidden(current?.item)) { reset(); next(); } effects(); }; // режим окна и прозрачность обоев (настройки «Внешний вид»)
 prefs.addObserver("luminoctis.look.", onLook);
 prefs.addObserver("luminoctis.palette.", onLook); // цвет фона без своего цвета — акцент палитры
+// избранное и баны, пришедшие по синхронизации: перечитать (иначе устаревший список затёр бы их при следующем ♥ / бане)
+const onWall = async () => {
+  try {
+    const f = await store.readJSON(FAV, []);
+    if (Array.isArray(f)) favs = f;
+    bans = new Set((await store.readJSON(BANS, [])) ?? []);
+    syncButtons();
+  } catch (e) { console.error("Luminoctis обои:", e); } /* l10n-skip */
+};
+Services.obs.addObserver(onWall, "lumi-wallpapers-changed");
 window.addEventListener("unload", () => {
+  Services.obs.removeObserver(onWall, "lumi-wallpapers-changed");
   prefs.removeObserver("luminoctis.look.", onLook);
   prefs.removeObserver("luminoctis.palette.", onLook);
   prefs.removeObserver(P, onPref);

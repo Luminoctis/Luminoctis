@@ -295,7 +295,8 @@ function showMenu(x, y, tile) {
   closeMenu();
   const n = model.get(tile.dataset.guid);
   if (!n) return;
-  const items = isDir(n) ? [[t("Переименовать"), () => rename(n)], [t("Удалить папку"), () => delDir(n), 1]] : [[t("Изменить"), () => edit(n)], [t("Удалить"), () => del(n), 1]];
+  const lib = [t("Управление закладками"), () => { try { win.PlacesCommandHook.showPlacesOrganizer(folder()); } catch { win.PlacesCommandHook.showPlacesOrganizer("AllBookmarks"); } }];
+  const items = isDir(n) ? [[t("Переименовать"), () => rename(n)], [t("Удалить папку"), () => delDir(n), 1], lib] : [[t("Изменить"), () => edit(n)], [t("Удалить"), () => del(n), 1], lib];
   const m = el("div", "sc-menu");
   m.setAttribute("role", "menu");
   for (const [l, fn, bad] of items) { const b = el("button", bad ? "bad" : null, l); b.type = "button"; b.onclick = () => { closeMenu(); fn(); }; m.append(b); }

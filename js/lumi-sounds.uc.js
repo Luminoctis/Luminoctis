@@ -10,10 +10,12 @@
 // Тестовый крючок: window.lumiSounds.log — последние события {action, src, rate, volume, played, ended}:
 // played — звук реально запущен (контекст running, start() вызван), ended — графом отыгран до конца.
 (() => {
+  if (ChromeUtils.importESModule(Components.stack.filename.replace(/[^/]*$/, "lumi-paths.sys.mjs")).isLittleWindow(window)) return; // Little Zen: мод в нём ничего не делает
+  if (!window.gBrowser) return; // окно без вкладок (всплывающее без панели): сюда нельзя падать — fx-autoconfig навсегда отключит скрипт для всех следующих окон
   const { pageUrl } = ChromeUtils.importESModule(Components.stack.filename.replace(/[^/]*$/, "lumi-paths.sys.mjs"));
   const { BrowserWindowTracker } = ChromeUtils.importESModule("resource:///modules/BrowserWindowTracker.sys.mjs");
   const { Downloads } = ChromeUtils.importESModule("resource://gre/modules/Downloads.sys.mjs");
-  const P = "luminoctis.sounds.", GLITCH = "luminoctis.look.tab-glitch", START = "luminoctis.look.startup-glitch";
+  const P = "luminoctis.sounds.", START = "luminoctis.look.startup-glitch";
   const prefs = Services.prefs;
   // действие -> [множитель громкости, минимальный интервал мс, разброс высоты (доля), разброс громкости (доля)]
   const ACTIONS = {
@@ -43,7 +45,7 @@
   const preload = action => Promise.all(sources(action).map(load));
   const master = () => prefs.getBoolPref(P + "enabled", false);
   // звук глитча живёт отдельно от общего выключателя; нужен, только пока включён редкий или стартовый глитч
-  const glitchOn = () => prefs.getBoolPref(P + "glitch.enabled", true) && (prefs.getBoolPref(GLITCH, true) || prefs.getBoolPref(START, true));
+  const glitchOn = () => prefs.getBoolPref(P + "glitch.enabled", true) && prefs.getBoolPref(START, true);
   const wanted = () => master() ? Object.keys(ACTIONS) : glitchOn() ? ["glitch"] : [];
 
   function ensure(list = wanted()) {
@@ -105,9 +107,8 @@
   }
   const prefObserver = { observe: sync };
   prefs.addObserver(P, prefObserver);
-  prefs.addObserver(GLITCH, prefObserver);
   prefs.addObserver(START, prefObserver);
-  window.addEventListener("unload", () => { prefs.removeObserver(P, prefObserver); prefs.removeObserver(GLITCH, prefObserver); prefs.removeObserver(START, prefObserver); ctx?.close(); }, { once: true });
+  window.addEventListener("unload", () => { prefs.removeObserver(P, prefObserver); prefs.removeObserver(START, prefObserver); ctx?.close(); }, { once: true });
   sync();
 
   const settled = () => Date.now() - t0 > 5000; // восстановление сессии открывает десятки вкладок разом
@@ -119,7 +120,7 @@
   gBrowser.tabContainer.addEventListener("TabOpen", e => { if (settled()) { openedAt = performance.now(); if (!isTime(e.target)) play("tab-open"); } });
   gBrowser.tabContainer.addEventListener("TabClose", () => { if (settled()) play("tab-close"); });
   // глитч (lumi-glitch) решает в своём TabSelect, порядок обработчиков не гарантирован — проверяем после них; при глитче играет только glitch
-  gBrowser.tabContainer.addEventListener("TabSelect", () => { if (settled() && performance.now() - openedAt > 200) { const tab = gBrowser.selectedTab, ws = gZenWorkspaces.isChangingWorkspace; setTimeout(() => { if (window.lumiGlitch?.active) return; if (ws || navNow()) return; if (isTime(tab)) nav(); else play("tab-switch"); }, 0); } });
+  gBrowser.tabContainer.addEventListener("TabSelect", () => { if (settled() && performance.now() - openedAt > 200) { const tab = gBrowser.selectedTab, ws = gZenWorkspaces.isChangingWorkspace; setTimeout(() => { if (ws || navNow()) return; if (isTime(tab)) nav(); else play("tab-switch"); }, 0); } });
   // смена пространства (родной слушатель Zen: один раз на реальную смену), мини-окно LumiTime, библиотека Zen
   gZenWorkspaces.addChangeListeners(() => nav());
   new MutationObserver(list => { if (list.some(m => [...m.addedNodes].some(n => n.id == "lumi-time-frame"))) nav(); }).observe(gBrowser.tabbox, { childList: true });

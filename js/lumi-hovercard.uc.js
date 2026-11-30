@@ -4,6 +4,7 @@
 // ==/UserScript==
 
 (() => {
+  if (ChromeUtils.importESModule(Components.stack.filename.replace(/[^/]*$/, "lumi-paths.sys.mjs")).isLittleWindow(window)) return; // Little Zen: мод в нём ничего не делает
   const { t, locale } = ChromeUtils.importESModule(Components.stack.filename.replace(/[^/]*$/, "lumi-i18n.sys.mjs"));
   const PREF = "luminoctis.tabs.hover-memory", DELAY = 400, FRESH = 5000;
   const enabled = () => Services.prefs.getBoolPref(PREF, true);

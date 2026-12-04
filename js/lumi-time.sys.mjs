@@ -99,9 +99,11 @@ export function countedTodayMs(s, t) {
   const a = dayStart(t), b = new Date(a); b.setDate(b.getDate() + 1);
   return countedInRange(s, t, a.getTime(), b.getTime());
 }
+// сколько дней прошло с начала недели (по настройке weekStart)
+const weekDay = d => (d.getDay() - (data.settings?.weekStart ?? 1) + 7) % 7;
 function countedWeekMs(s, t) {
   if (s.phase != "focus") return 0;
-  const a = dayStart(t); a.setDate(a.getDate() - (a.getDay() + 6) % 7);
+  const a = dayStart(t); a.setDate(a.getDate() - weekDay(a));
   const b = new Date(a); b.setDate(b.getDate() + 7);
   return countedInRange(s, t, a.getTime(), b.getTime());
 }
@@ -226,6 +228,7 @@ const DEFAULT_SETTINGS = {
   topics: ["Study", "Work", "Reading"], topicColors: {},
   sound: true, soundPreset: "1", soundFile: "", volume: 50, systemNotifications: true,
   monthGoalsEnabled: false, monthGoalHours: null, topicMonthGoals: [],
+  weekStart: 1, // первый день недели: 1 — пн, 0 — вс, 6 — сб
   weekGoalsEnabled: false, weekGoalHours: null, topicWeekGoals: [],
   streakGoalsEnabled: false, streakGoalHours: null, topicStreakGoals: [],
   dailyEnabled: true, // блок «Каждый день»
@@ -266,6 +269,7 @@ export function loadSettings(data) {
     volume: typeof raw.volume == "number" && raw.volume >= 0 && raw.volume <= 100 ? raw.volume : D.volume,
     systemNotifications: bool("systemNotifications"),
     monthGoalsEnabled: bool("monthGoalsEnabled"), monthGoalHours: hours("monthGoalHours"), topicMonthGoals: topicGoals(raw.topicMonthGoals),
+    weekStart: [0, 1, 6].includes(raw.weekStart) ? raw.weekStart : D.weekStart,
     weekGoalsEnabled: bool("weekGoalsEnabled"), weekGoalHours: hours("weekGoalHours"), topicWeekGoals: topicGoals(raw.topicWeekGoals),
     streakGoalsEnabled: bool("streakGoalsEnabled"), streakGoalHours: hours("streakGoalHours"), topicStreakGoals: topicGoals(raw.topicStreakGoals),
     dailyEnabled: bool("dailyEnabled"),
@@ -344,7 +348,7 @@ function calendar(period, at) {
     return { startDate: localDate(new Date(y, m, 1)), endDate: localDate(new Date(y, m + 1, 1)), buckets, title: title[0].toUpperCase() + title.slice(1) };
   }
   const start = new Date(y, m, at.getDate());
-  start.setDate(start.getDate() - (start.getDay() + 6) % 7);
+  start.setDate(start.getDate() - weekDay(start));
   const buckets = Array.from({ length: 7 }, (_, i) => {
     const from = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
     return { key: localDate(from), label: fmt({ weekday: "short" }, from), startDate: localDate(from), endDate: localDate(next(from)) };
@@ -753,7 +757,7 @@ export function summary() {
   let cur = sinceReset.has(today) ? today : shiftDate(today, -1);
   const streak = new Set();
   while (sinceReset.has(cur)) { streak.add(cur); cur = shiftDate(cur, -1); }
-  const weekStart = shiftDate(today, -((new Date(`${today}T00:00:00`).getDay() + 6) % 7)), month = today.slice(0, 7);
+  const weekStart = shiftDate(today, -weekDay(new Date(`${today}T00:00:00`))), month = today.slice(0, 7);
   const value = {
     today: summarizeDays(all, d => d == today), week: summarizeDays(all, d => d >= weekStart && d <= today),
     month: summarizeDays(all, d => d.startsWith(month)), streak: summarizeDays(sinceReset, d => streak.has(d), streak.size), resetAt,
@@ -766,7 +770,7 @@ function monthFraction(d) {
   const days = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
   return (d.getDate() - 1 + (d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds()) / 86400) / days;
 }
-const weekFraction = d => ((d.getDay() + 6) % 7 + (d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds()) / 86400) / 7;
+const weekFraction = d => (weekDay(d) + (d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds()) / 86400) / 7;
 // цели периода (month | week | streak): строки { label, percent, actual, goal, pace } с живым фокусом; null — цели не заданы
 export function goalRows(period) {
   const s = data.settings, st = data.state, tm = now(), sum = summary();

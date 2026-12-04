@@ -1308,16 +1308,16 @@
     "ja": "本当にリセット?",
     "de": "Wirklich zurücksetzen?"
   },
-  "Цели на неделю (пн–вс)": {
-    "en": "Weekly goals (Mon–Sun)",
-    "zh": "每周目标(周一至周日)",
-    "es": "Objetivos semanales (lun–dom)",
-    "ar": "أهداف الأسبوع (الاثنين–الأحد)",
-    "pt": "Metas da semana (seg–dom)",
-    "id": "Target mingguan (Sen–Min)",
-    "fr": "Objectifs de la semaine (lun–dim)",
-    "ja": "週間目標(月〜日)",
-    "de": "Wochenziele (Mo–So)"
+  "Неделя начинается с": {
+    "en": "Week starts on",
+    "zh": "每周开始于",
+    "es": "La semana empieza el",
+    "ar": "يبدأ الأسبوع يوم",
+    "pt": "A semana começa em",
+    "id": "Minggu dimulai pada",
+    "fr": "La semaine commence le",
+    "ja": "週の開始日",
+    "de": "Woche beginnt am"
   },
   "Показывать «Каждый день»": {
     "en": "Show “Every day”",

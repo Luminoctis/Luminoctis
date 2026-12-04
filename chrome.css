@@ -1339,6 +1339,7 @@ zen-library {
   position: fixed; inset: 0; z-index: 99; overflow: hidden; pointer-events: none; -moz-window-dragging: no-drag;
   --lumi-dlfx-p: 0.3;
   &[hidden] { display: none; }
+  :scope[inDOMFullscreen="true"] & { display: none; }
   &:not([run]) :is(.lumi-dlfx-track, .lumi-dlfx-lane, .lumi-dlfx-hl, .lumi-dlfx-src) { display: none; }
   & .lumi-dlfx-track { position: absolute; background: var(--lumi-accent); opacity: calc(0.18 + 0.4 * var(--lumi-dlfx-p)); }
   & .lumi-dlfx-track.h { left: var(--lumi-dlfx-hl); width: calc(var(--lumi-dlfx-hr) - var(--lumi-dlfx-hl)); top: var(--lumi-dlfx-ny); height: 1px; }

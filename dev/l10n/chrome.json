@@ -1,4 +1,15 @@
 {
+  "Громкость вкладки": {
+    "en": "Tab volume",
+    "zh": "标签页音量",
+    "es": "Volumen de la pestaña",
+    "ar": "مستوى صوت علامة التبويب",
+    "pt": "Volume da aba",
+    "id": "Volume tab",
+    "fr": "Volume de l’onglet",
+    "ja": "タブの音量",
+    "de": "Tab-Lautstärke"
+  },
   "Меню": {
     "en": "Menu",
     "zh": "菜单",

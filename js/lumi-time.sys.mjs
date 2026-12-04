@@ -228,7 +228,7 @@ const DEFAULT_SETTINGS = {
   topics: ["Study", "Work", "Reading"], topicColors: {},
   sound: true, soundPreset: "1", soundFile: "", volume: 50, systemNotifications: true,
   monthGoalsEnabled: false, monthGoalHours: null, topicMonthGoals: [],
-  weekStart: 1, // первый день недели: 1 — пн, 0 — вс, 6 — сб
+  weekStart: 1, // первый день недели, как getDay(): 0 — вс, 1 — пн … 6 — сб
   weekGoalsEnabled: false, weekGoalHours: null, topicWeekGoals: [],
   streakGoalsEnabled: false, streakGoalHours: null, topicStreakGoals: [],
   dailyEnabled: true, // блок «Каждый день»
@@ -269,7 +269,7 @@ export function loadSettings(data) {
     volume: typeof raw.volume == "number" && raw.volume >= 0 && raw.volume <= 100 ? raw.volume : D.volume,
     systemNotifications: bool("systemNotifications"),
     monthGoalsEnabled: bool("monthGoalsEnabled"), monthGoalHours: hours("monthGoalHours"), topicMonthGoals: topicGoals(raw.topicMonthGoals),
-    weekStart: [0, 1, 6].includes(raw.weekStart) ? raw.weekStart : D.weekStart,
+    weekStart: Number.isInteger(raw.weekStart) && raw.weekStart >= 0 && raw.weekStart <= 6 ? raw.weekStart : D.weekStart,
     weekGoalsEnabled: bool("weekGoalsEnabled"), weekGoalHours: hours("weekGoalHours"), topicWeekGoals: topicGoals(raw.topicWeekGoals),
     streakGoalsEnabled: bool("streakGoalsEnabled"), streakGoalHours: hours("streakGoalHours"), topicStreakGoals: topicGoals(raw.topicStreakGoals),
     dailyEnabled: bool("dailyEnabled"),

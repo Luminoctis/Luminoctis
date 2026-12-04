@@ -272,7 +272,7 @@ function settingsView(root) {
       goalSettings(t("Цели на серию дней"), "streakGoalsEnabled", "streakGoalHours", "topicStreakGoals"),
       h("div", { class: "lt-row" }, h("span", { class: "lt-dim", text: t("Серия — дни подряд с фокусом.") }),
         confirmButton(t("Сбросить серию"), t("Точно сбросить?"), () => { E.endStreak(); render(); })),
-      field(t("Неделя начинается с"), select([[1, "2024-01-01"], [0, "2024-01-07"], [6, "2024-01-06"]].map(([d, date]) => [d, dateTitle(date, { weekday: "long" })]), S.weekStart, v => save(n => (n.weekStart = Number(v))))),
+      field(t("Неделя начинается с"), select([1, 2, 3, 4, 5, 6, 0].map(d => [d, dateTitle(`2024-01-0${d || 7}`, { weekday: "long" })]), S.weekStart, v => save(n => (n.weekStart = Number(v))))),
       goalSettings(t("Цели на неделю"), "weekGoalsEnabled", "weekGoalHours", "topicWeekGoals"),
       goalSettings(t("Цели на месяц"), "monthGoalsEnabled", "monthGoalHours", "topicMonthGoals"),
 

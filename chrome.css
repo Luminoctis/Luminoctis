@@ -571,6 +571,8 @@
 #PanelUI-button { display: none !important; } /* родная «⋯» не настраивается — вместо неё виджет #lumi-appmenu-button */
 #lumi-appmenu-button { list-style-image: url("chrome://browser/skin/zen-icons/menu.svg"); }
 #appMenu-mainView [lumi-hidden], #tabContextMenu > [lumi-hidden] { display: none !important; } /* пункты, скрытые в настройках («Меню») */
+#lumi-context-tabvolume { gap: 8px; padding: var(--menuitem-padding-block, 6px) var(--menuitem-padding-inline, 10px); margin: var(--menuitem-margin, 0);
+  & label { margin: 0; } & input { flex: 1; min-width: 90px; margin: 0; accent-color: var(--lumi-accent); } & .lumi-tabvolume-pct { min-width: 4ch; text-align: end; opacity: .75; font-variant-numeric: tabular-nums; } }
 #zen-sidebar-top-buttons,             /* кнопка compact mode — мод держит его включённым */
 #sidebar-button, #sidebar-box, #sidebar-splitter, #sidebar-container, #sidebar-launcher-splitter {
   display: none !important;
@@ -1339,6 +1341,7 @@ zen-library {
   position: fixed; inset: 0; z-index: 99; overflow: hidden; pointer-events: none; -moz-window-dragging: no-drag;
   --lumi-dlfx-p: 0.3;
   &[hidden] { display: none; }
+  :scope[inDOMFullscreen="true"] & { display: none; }
   &:not([run]) :is(.lumi-dlfx-track, .lumi-dlfx-lane, .lumi-dlfx-hl, .lumi-dlfx-src) { display: none; }
   & .lumi-dlfx-track { position: absolute; background: var(--lumi-accent); opacity: calc(0.18 + 0.4 * var(--lumi-dlfx-p)); }
   & .lumi-dlfx-track.h { left: var(--lumi-dlfx-hl); width: calc(var(--lumi-dlfx-hr) - var(--lumi-dlfx-hl)); top: var(--lumi-dlfx-ny); height: 1px; }

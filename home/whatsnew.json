@@ -1,4 +1,76 @@
 {
+  "1.1.1": {
+    "en": [
+      "Tab volume from 0 to 200%: a slider right in the tab's right-click menu.",
+      "LumiTime: choose which day your week starts on (Monday, Sunday or Saturday).",
+      "LumiTime: the “Every day” boxes under the chart are now easy to click.",
+      "Fixed: extensions can be pinned to the toolbar again.",
+      "Fixed: closing Zen while a page asks “Leave page?” no longer hangs, and the download effect hides in fullscreen video."
+    ],
+    "ru": [
+      "Громкость вкладки от 0 до 200 %: ползунок прямо в меню вкладки (правый клик).",
+      "LumiTime: можно выбрать, с какого дня начинается неделя (понедельник, воскресенье или суббота).",
+      "LumiTime: квадратики «Каждый день» под графиком теперь легко нажимаются.",
+      "Исправлено: расширения снова закрепляются на панели инструментов.",
+      "Исправлено: выход из Zen, когда страница спрашивает «Покинуть сайт?», больше не зависает; эффект загрузки не виден в полноэкранном видео."
+    ],
+    "zh": [
+      "标签页音量 0–200%：右键标签页菜单中直接用滑块调节。",
+      "LumiTime：可选择一周从哪天开始（周一、周日或周六）。",
+      "LumiTime：图表下方的“每天”方框现在更容易点击。",
+      "已修复：扩展又可以固定到工具栏了。",
+      "已修复：页面询问“离开此页？”时退出 Zen 不再卡住；全屏视频中不再显示下载效果。"
+    ],
+    "es": [
+      "Volumen de la pestaña de 0 a 200 %: un control deslizante en el menú contextual de la pestaña.",
+      "LumiTime: elige en qué día empieza la semana (lunes, domingo o sábado).",
+      "LumiTime: las casillas «Cada día» bajo el gráfico ahora se pulsan fácilmente.",
+      "Corregido: las extensiones vuelven a poder fijarse en la barra de herramientas.",
+      "Corregido: cerrar Zen cuando una página pregunta «¿Salir de la página?» ya no se queda colgado; el efecto de descarga se oculta en vídeo a pantalla completa."
+    ],
+    "ar": [
+      "مستوى صوت علامة التبويب من 0 إلى 200%: شريط تمرير مباشرةً في قائمة علامة التبويب (نقرة يمين).",
+      "LumiTime: اختر اليوم الذي يبدأ به أسبوعك (الاثنين أو الأحد أو السبت).",
+      "LumiTime: أصبح النقر على مربعات «كل يوم» أسفل الرسم البياني سهلًا.",
+      "تم الإصلاح: يمكن تثبيت الإضافات على شريط الأدوات مجددًا.",
+      "تم الإصلاح: لم يعد إغلاق Zen يتعلّق عندما تسأل صفحة «مغادرة الصفحة؟»، ويختفي تأثير التنزيل في الفيديو بملء الشاشة."
+    ],
+    "pt": [
+      "Volume da aba de 0 a 200%: um controle deslizante direto no menu da aba (clique direito).",
+      "LumiTime: escolha em que dia a semana começa (segunda, domingo ou sábado).",
+      "LumiTime: as caixas “Todo dia” abaixo do gráfico agora são fáceis de clicar.",
+      "Corrigido: as extensões voltam a poder ser fixadas na barra de ferramentas.",
+      "Corrigido: fechar o Zen quando uma página pergunta “Sair da página?” não trava mais; o efeito de download some no vídeo em tela cheia."
+    ],
+    "id": [
+      "Volume tab 0–200%: penggeser langsung di menu klik kanan tab.",
+      "LumiTime: pilih hari awal minggu (Senin, Minggu, atau Sabtu).",
+      "LumiTime: kotak “Setiap hari” di bawah grafik kini mudah diklik.",
+      "Diperbaiki: ekstensi bisa disematkan ke bilah alat lagi.",
+      "Diperbaiki: menutup Zen saat halaman bertanya “Tinggalkan halaman?” tidak lagi macet; efek unduhan disembunyikan di video layar penuh."
+    ],
+    "fr": [
+      "Volume de l’onglet de 0 à 200 % : un curseur directement dans le menu contextuel de l’onglet.",
+      "LumiTime : choisissez le jour où commence la semaine (lundi, dimanche ou samedi).",
+      "LumiTime : les cases « Chaque jour » sous le graphique se cochent facilement.",
+      "Corrigé : les extensions peuvent de nouveau être épinglées à la barre d’outils.",
+      "Corrigé : quitter Zen quand une page demande « Quitter la page ? » ne bloque plus ; l’effet de téléchargement est masqué en vidéo plein écran."
+    ],
+    "ja": [
+      "タブの音量を0〜200%に：タブの右クリックメニューにスライダー。",
+      "LumiTime：週の始まりの曜日を選べます（月曜・日曜・土曜）。",
+      "LumiTime：グラフ下の「毎日」のボックスが押しやすくなりました。",
+      "修正：拡張機能をツールバーに再び固定できます。",
+      "修正：ページが「このページを離れますか？」と尋ねるときに Zen の終了が止まらなくなり、全画面動画ではダウンロード効果が表示されません。"
+    ],
+    "de": [
+      "Tab-Lautstärke von 0 bis 200 %: ein Regler direkt im Kontextmenü des Tabs.",
+      "LumiTime: Wähle, an welchem Tag die Woche beginnt (Montag, Sonntag oder Samstag).",
+      "LumiTime: Die „Jeden Tag“-Kästchen unter dem Diagramm lassen sich jetzt leicht anklicken.",
+      "Behoben: Erweiterungen lassen sich wieder an die Symbolleiste anheften.",
+      "Behoben: Zen beenden, während eine Seite „Seite verlassen?“ fragt, hängt nicht mehr; der Download-Effekt ist im Vollbildvideo ausgeblendet."
+    ]
+  },
   "1.1.0": {
     "en": [
       "Sync between computers through your Mozilla account: LumiNotes, LumiTime and all mod settings (Settings → About).",

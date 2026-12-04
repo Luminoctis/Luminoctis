@@ -791,8 +791,11 @@ async function quitSync(Service) {
   else if (outcome == "relaunch") log("quit: Zen was launched again, windows shown, quit cancelled");
 }
 // Общее для обычного выхода и для выходов самого мода: окна скрыты, сессия собрана, решение «есть что выгружать», ≤10 с, всё в журнал. Не бросает.
+// Страница с beforeunload («Покинуть сайт?») покажет вопрос уже при выходе: за скрытым окном его не видно и выход «висит». Тогда окна не прячем и синхронизацию не ждём (догонит при следующем запуске).
+const hasBeforeUnload = () => { for (const win of Services.wm.getEnumerator("navigator:browser")) { try { if (win.gBrowser.browsers.some(b => b.hasBeforeUnload)) return true; } catch {} } return false; };
 const beginQuitSync = () => {
   quitBusy = true; relaunched = false; granted = false;
+  if (hasBeforeUnload()) { log("quit: a page has beforeunload, not hiding windows or syncing"); return flushLog(); }
   hideWindows();
   return quitSync(weave()).catch(e => { console.error("Luminoctis sync (quit):", e); log(`quit: error ${errMsg(e)}`); }).then(() => flushLog());
 };

@@ -117,6 +117,45 @@ UC_API.Windows.waitWindowLoading(window).then(() => {
   Services.prefs.addObserver(TAB_HIDDEN, applyTabMenu);
   window.addEventListener("unload", () => Services.prefs.removeObserver(TAB_HIDDEN, applyTabMenu));
 
+  // ---------- «Громкость вкладки»: ползунок 0–200 % в меню вкладки; звук ведёт актор LumiMedia (js/lumi-media-child.sys.mjs, GainNode) ----------
+  // Значение — в атрибуте lumi-volume вкладки (проценты; нет атрибута = 100); после загрузки страницы применяем заново (актор живёт, пока жив документ).
+  const askVol = (tab, data) => Promise.all((tab.linkedBrowser?.browsingContext?.getAllBrowsingContextsInSubtree() ?? [])
+    .map(async bc => { try { return await bc.currentWindowGlobal?.getActor("LumiMedia").sendQuery("tabVolume", data); } catch { return null; } }));
+  const volOf = tab => +(tab?.getAttribute("lumi-volume") ?? 100);
+  // Подписанный ползунок прямо в меню (как громкость в мини-плеере): 0–200 %, шаг 5.
+  const volMenu = document.createXULElement("hbox");
+  volMenu.id = "lumi-context-tabvolume";
+  volMenu.setAttribute("align", "center");
+  const volLabel = volMenu.appendChild(document.createXULElement("label"));
+  volLabel.setAttribute("value", t("Громкость вкладки"));
+  const volRange = volMenu.appendChild(document.createElementNS("http://www.w3.org/1999/xhtml", "input"));
+  Object.assign(volRange, { type: "range", min: 0, max: 200, step: 5 });
+  volRange.setAttribute("aria-label", t("Громкость вкладки"));
+  const volPct = volMenu.appendChild(document.createXULElement("label"));
+  volPct.className = "lumi-tabvolume-pct";
+  const volTab = () => TabContextMenu.contextTab ?? gBrowser.selectedTab;
+  const showPct = () => volPct.setAttribute("value", volRange.value + " %");
+  let volFrame = 0;
+  volRange.addEventListener("input", () => {
+    showPct();
+    if (!volFrame) volFrame = requestAnimationFrame(() => { // при перетаскивании — не чаще раза в кадр
+      volFrame = 0;
+      const tab = volTab(), pct = +volRange.value;
+      tab.toggleAttribute("lumi-volume", pct != 100) && tab.setAttribute("lumi-volume", pct);
+      askVol(tab, pct / 100);
+    });
+  });
+  tabMenu.addEventListener("popupshowing", event => { if (event.target == tabMenu) { volRange.value = volOf(volTab()); showPct(); } });
+  tabMenu.querySelector("#context_toggleMuteTab")?.after(volMenu) ?? tabMenu.appendChild(volMenu);
+  gBrowser.addTabsProgressListener({
+    onStateChange(browser, wp, req, flags) {
+      const L = Ci.nsIWebProgressListener;
+      if (!(flags & L.STATE_STOP && flags & L.STATE_IS_WINDOW)) return;
+      const tab = gBrowser.getTabForBrowser(browser);
+      if (tab?.hasAttribute("lumi-volume")) askVol(tab, volOf(tab) / 100);
+    },
+  });
+
   // Список пунктов для панели настроек. Подписи Firefox подгружает по первому открытию меню — переводим заранее.
   // Показываем все пункты с подписью (не только видимые сейчас: это зависит от вкладки, на которой меню открывали в последний раз),
   // кроме двойников для нескольких вкладок и пунктов полноэкранного режима.

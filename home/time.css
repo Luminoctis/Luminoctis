@@ -324,7 +324,7 @@ body.lt-block {
 .lt-daily-stat { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--lumi-raised) 35%, transparent); }
 .lt-daily-stat-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 10px; flex-wrap: wrap; }
 /* отметки «Каждый день» под столбцами графика статистики (SVG внутри .lt-chart) */
-.lt-chart .lt-dc-box { fill: none; stroke: var(--lumi-dim); stroke-width: 1; }
+.lt-chart .lt-dc-box { fill: transparent; pointer-events: all; stroke: var(--lumi-dim); stroke-width: 1; }
 .lt-chart .lt-dc-yes .lt-dc-box { fill: var(--lumi-green); stroke: none; }
 .lt-chart .lt-dc-no .lt-dc-box { fill: var(--lumi-red); stroke: none; }
 .lt-chart .lt-dc-fill { fill: var(--lumi-green); pointer-events: none; }

@@ -260,6 +260,15 @@
     const icons = document.getElementById("zen-workspaces-button");
     // Элемент Zen подключается один раз (#hasConnected), перенос его не ломает.
     rail.querySelector(".lumi-sep").after(icons);
+    // Zen перед закреплением расширения («Pin to toolbar») вызывает rebuildAreas; кнопка вне области панели роняет его
+    // (getCustomizationTarget(document)) — на время пересборки возвращаем её в родную область и ставим обратно.
+    const vt = gZenVerticalTabsManager, origRebuild = vt.rebuildAreas;
+    vt.rebuildAreas = function (...args) {
+      const foot = document.getElementById("zen-sidebar-foot-buttons"), home = icons.parentNode, next = icons.nextSibling;
+      if (!foot || home == foot) return origRebuild.apply(this, args);
+      foot.appendChild(icons);
+      try { return origRebuild.apply(this, args); } finally { home.insertBefore(icons, next?.parentNode == home ? next : null); }
+    };
 
     // Кнопка под «L»: родная Библиотека Zen (zen-library) на разделе «Пространства».
     // Закрыта — открываем «Пространства»; открыта (с любого раздела) — закрываем (родной toggle("spaces") из другого раздела только переключил бы на Пространства).

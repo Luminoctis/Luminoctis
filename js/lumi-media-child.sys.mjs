@@ -26,6 +26,36 @@ export class LumiMediaChild extends JSWindowActorChild {
   hooked = false;
   sliding = false;
   pending = null;
+  tabGain = 1; // громкость вкладки (меню вкладки): GainNode на каждом <audio>/<video>, 1 = без усиления
+  tabCtx = null;
+  tabNodes = new Map(); // media -> GainNode (Map, чтобы перебирать); createMediaElementSource у элемента можно вызвать один раз
+
+  // Вешаем GainNode на media (и на добавленные позже — по событию play). shortcut: чужой источник без CORS после createMediaElementSource немеет — на 100% не трогаем
+  tabAttach(m) {
+    if (this.tabNodes.has(m) || !/^(audio|video)$/i.test(m.localName)) return;
+    const win = this.contentWindow;
+    this.tabCtx ??= new win.AudioContext();
+    const g = this.tabCtx.createGain();
+    this.tabCtx.createMediaElementSource(m).connect(g);
+    g.connect(this.tabCtx.destination);
+    this.tabNodes.set(m, g);
+  }
+
+  tabApply(gain) {
+    this.tabGain = gain;
+    if (gain == 1 && !this.tabCtx) return 0; // ни разу не трогали — не перехватываем звук страницы
+    if (!this.tabHooked) {
+      this.tabHooked = true;
+      this.document.addEventListener("play", e => { try { this.tabAttach(e.target); this.tabNodes.get(e.target).gain.value = this.tabGain; this.tabCtx.resume(); } catch {} }, true);
+    }
+    for (const m of this.document.querySelectorAll("video, audio")) try { this.tabAttach(m); } catch {}
+    for (const g of this.tabNodes.values()) g.gain.value = gain;
+    if (this.tabCtx?.state == "suspended") { // сайт без жеста пользователя держит контекст «на паузе»; выбор в меню — жест
+      try { this.document.notifyUserGestureActivation(); } catch {}
+      this.tabCtx.resume();
+    }
+    return this.tabNodes.size;
+  }
 
   hook() {
     if (this.hooked) return;
@@ -125,6 +155,10 @@ export class LumiMediaChild extends JSWindowActorChild {
 
   receiveMessage({ name, data }) {
     const media = [...(this.document?.querySelectorAll("video, audio") ?? [])];
+    if (name == "tabVolume") { // число 0..2 — выставить; без числа — прочитать {gain, nodes, state}
+      if (typeof data == "number") this.tabApply(data);
+      return { gain: this.tabGain, nodes: this.tabNodes.size, state: this.tabCtx?.state ?? null, real: [...this.tabNodes.values()].map(g => g.gain.value) };
+    }
     if (name == "get") {
       const m = media.find(m => !m.paused) ?? media[0], site = this.read(); // шкала сайта первична: у YouTube Music громкость медиа — пересчёт ползунка (кривая)
       if (m) return { volume: site ?? (m.muted ? 0 : m.volume), playing: !m.paused };

@@ -585,7 +585,16 @@ export function act(action) {
   schedule();
   bump();
 }
-export function changeSelection(patch) { data.selection = { ...data.selection, ...patch }; persist(); bump(); }
+export function changeSelection(patch) { data.selection = { ...data.selection, ...patch }; retime(data.state, now()); persist(); schedule(); bump(); }
+// смена пары / длинного перерыва / «каждые N» во время цикла меняет и идущий таймер: прошло больше нового — это переработка (засчитывается, как обычно);
+// вернули длиннее прошедшего — переработки нет, «не в зачёт» снимается и сигнал прозвучит заново. Блок сайтов (presetId) цикла не меняется.
+function retime(st, t) {
+  if (st.phase == "idle" || st.timerMode == "Stopwatch") return;
+  const sel = data.selection, pair = data.settings.pairs[sel.pairIndex] ?? st.pair;
+  st.pair = { ...pair }; st.longBreak = sel.longBreak; st.every = sel.every;
+  st.plannedMs = (st.phase == "focus" ? pair.focus : st.phase == "break" ? pair.rest : sel.longBreak) * MIN;
+  if (elapsedMs(st, t) < st.plannedMs) { st.notified = false; st.acceptedOvertime = true; }
+}
 // тема меняется и во время фокуса (вся сессия — под последней темой); без bump — поле ввода не перерисовывается
 export function changeTopic(topic) {
   data.selection.topic = topic;
@@ -596,13 +605,17 @@ export function changeTimerMode(mode) {
   if (data.state.phase != "idle" || !["Countdown", "Stopwatch"].includes(mode)) return;
   data.timerMode = mode; persist(); bump();
 }
-// ±1 мин: во время цикла — к прошедшему времени; без цикла — к последней записи журнала
+// ±1 мин на панели таймера: во время цикла — к прошедшему времени; без цикла — к последней записи журнала (adjustLast)
 export function adjust(minutes) {
   if (data.state.phase != "idle") {
     if (!adjustElapsed(data.state, now(), minutes)) return false;
     persist(); schedule(); bump();
     return true;
   }
+  return adjustLast(minutes);
+}
+// ±1 мин в журнале: всегда к последней записи, идущий цикл не трогается
+export function adjustLast(minutes) {
   const last = latestRecord(data.records), next = last && adjustRecordDuration(last, minutes);
   if (!next) return false;
   putRecord(next); flush(); bump();

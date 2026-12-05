@@ -1,4 +1,46 @@
 {
+  "1.1.2": {
+    "en": [
+      "LumiTime: switching the focus/break pair during a session changes the running timer too. Time past the new length counts as overtime; switch back to a longer pair and the overtime goes away.",
+      "LumiTime: the ±1 min buttons in the journal now change the last entry, even while a session is running."
+    ],
+    "ru": [
+      "LumiTime: смена пары фокус/перерыв во время сессии меняет и идущий таймер. Время сверх новой длины — переработка; вернёте пару длиннее — переработка исчезнет.",
+      "LumiTime: кнопки ±1 мин в журнале теперь меняют последнюю запись, даже когда идёт сессия."
+    ],
+    "zh": [
+      "LumiTime：会话进行中切换专注/休息组合，当前计时器也会随之改变。超出新时长的时间计为加时；换回更长的组合，加时即消失。",
+      "LumiTime：日志中的 ±1 分钟按钮现在修改最后一条记录，即使会话正在进行。"
+    ],
+    "es": [
+      "LumiTime: cambiar el par enfoque/descanso durante una sesión también cambia el temporizador en curso. El tiempo que supere la nueva duración cuenta como tiempo extra; vuelve a un par más largo y desaparece.",
+      "LumiTime: los botones ±1 min del diario ahora cambian la última entrada, aunque haya una sesión en curso."
+    ],
+    "ar": [
+      "LumiTime: تغيير زوج التركيز/الاستراحة أثناء الجلسة يغيّر المؤقت الجاري أيضًا. الوقت الزائد عن المدة الجديدة يُحسب وقتًا إضافيًا، وإذا عدت إلى زوج أطول يختفي.",
+      "LumiTime: أزرار ±1 دقيقة في السجل تغيّر الآن آخر إدخال، حتى أثناء جلسة جارية."
+    ],
+    "pt": [
+      "LumiTime: trocar o par foco/pausa durante uma sessão também muda o temporizador em andamento. O tempo além da nova duração conta como hora extra; volte a um par mais longo e ela some.",
+      "LumiTime: os botões ±1 min do diário agora alteram o último registro, mesmo com uma sessão em andamento."
+    ],
+    "id": [
+      "LumiTime: mengganti pasangan fokus/istirahat saat sesi berjalan juga mengubah timer yang sedang berjalan. Waktu melebihi durasi baru dihitung lembur; kembali ke pasangan yang lebih panjang dan lemburnya hilang.",
+      "LumiTime: tombol ±1 mnt di jurnal kini mengubah entri terakhir, bahkan saat sesi berjalan."
+    ],
+    "fr": [
+      "LumiTime : changer la paire concentration/pause pendant une session modifie aussi le minuteur en cours. Le temps au-delà de la nouvelle durée compte comme dépassement ; revenez à une paire plus longue et il disparaît.",
+      "LumiTime : les boutons ±1 min du journal modifient maintenant la dernière entrée, même pendant une session."
+    ],
+    "ja": [
+      "LumiTime：セッション中に集中/休憩の組み合わせを変えると、進行中のタイマーも変わります。新しい長さを超えた分は延長になり、長い組み合わせに戻すと消えます。",
+      "LumiTime：ログの ±1分 ボタンは、セッション中でも最後の記録を変更するようになりました。"
+    ],
+    "de": [
+      "LumiTime: Wenn du während einer Sitzung das Fokus/Pause-Paar wechselst, ändert sich auch der laufende Timer. Zeit über die neue Länge hinaus zählt als Überzeit; wechselst du zu einem längeren Paar zurück, verschwindet sie.",
+      "LumiTime: Die ±1-Min-Tasten im Journal ändern jetzt den letzten Eintrag, auch während eine Sitzung läuft."
+    ]
+  },
   "1.1.1": {
     "en": [
       "Tab volume from 0 to 200%: a slider right in the tab's right-click menu.",

@@ -91,6 +91,14 @@
 }
 @scope (:root) {
 /* Адресная строка */
+/* Zen 1.26: acrylic-подложка под popup была чёрной независимо от палитры. */
+#zen-urlbar-underlay { background-color: var(--lumi-solid) !important; }
+/* На прозрачной Home цвет popup уже задаёт .urlbar-background, а подложка закрыла бы стекло окна. */
+:scope[lumi-glass][lumi-home-live=""]:has(#lumi-logo[lumi-home-open]) #zen-urlbar-underlay { background-color: transparent !important; }
+#urlbar {
+  --toolbar-field-text-color: var(--lumi-fg) !important;
+  --toolbar-field-text-color-focus: var(--lumi-fg) !important;
+}
 /* поле — .urlbar-background (id у него нет); Zen красит его --zen-toolbar-element-bg !important — перебиваем цветом (не shorthand: остаётся полосатый фон «управляется роботом»).
  * В прозрачном режиме surface/raised уже стекло общей прозрачности (lumi-palette.sys.mjs) — своей альфы нет */
 #urlbar .urlbar-background {
@@ -113,7 +121,10 @@
 }
 }
 @scope (:root) {
+#urlbar .urlbarView-row { color: var(--lumi-fg) !important; }
 .urlbarView-row[selected] { background: var(--lumi-raised) !important; }
+/* Zen задаёт white !important всем потомкам выбранной строки, в том числе в светлой теме. */
+#urlbar .urlbarView-row[selected] *, #urlbar .urlbarView-row[selected] .urlbarView-title-separator::before { color: var(--lumi-fg) !important; }
 .urlbarView-url, .urlbarView-action { color: var(--lumi-cyan) !important; }
 
 }

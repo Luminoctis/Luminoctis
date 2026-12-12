@@ -964,14 +964,18 @@
     window.addEventListener("unload", () => { Services.prefs.removeObserver(PREF, sync); clearInterval(timer); }, { once: true });
     sync();
   }
+  // Игравшая вкладка считается активной до конца звука: пауза из мини-плеера (без захода на вкладку) не должна выгружать её сразу.
+  // Время звука — своё (audible, отмечается раз в минуту тиком таймера), lastAccessed не трогаем: по нему выбирают «последнюю вкладку» (Ctrl+Tab, Home, рейка).
+  const audible = new WeakMap();
   function unloadIdleTabs() {
     const minutes = Services.prefs.getIntPref("luminoctis.tabs.unload-minutes", 10);
     if (!minutes) return;
     // gBrowser.tabs у Zen — только вкладки текущего пространства; нужны все (в DOM остальные есть)
     for (const tab of document.querySelectorAll("tab.tabbrowser-tab")) { // только вкладки браузера, не <tab> других tabbox
+      if (tab.soundPlaying) audible.set(tab, Date.now());
       if (tab.selected || tab.hasAttribute("pending") || tab.soundPlaying || tab.pictureinpicture || tab._sharingState?.webRTC ||
         tab.linkedBrowser?.zenModeActive || tab.matches("[zen-empty-tab], [zen-glance-tab], [glance-id]")) continue;
-      if (Date.now() - tab.lastAccessed > minutes * 60000) gBrowser.discardBrowser(tab);
+      if (Date.now() - Math.max(tab.lastAccessed, audible.get(tab) ?? 0) > minutes * 60000) gBrowser.discardBrowser(tab);
     }
   }
 

@@ -101,6 +101,7 @@ body[lumi-mini] {
   & .lt-wide { flex-basis: 100%; }
 }
 .lt-lengths { display: grid; grid-template-columns: 1.3fr 1fr .8fr; gap: 6px; & .lt-dd { min-width: 0; padding: 0 6px !important; } }
+.lt-lengths[hidden] { display: none; }
 .lt-count { text-align: center; font-size: 11px; color: var(--lumi-dim); margin-top: -4px; }
 .lt-today { padding-top: 8px; border-top: 1px solid var(--lt-line); }
 .lt-today-row { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; font-variant-numeric: tabular-nums;

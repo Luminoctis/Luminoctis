@@ -1,0 +1,109 @@
+.lumi-notes-pile { margin-inline: 24px; position: relative; }
+
+.lumi-pile-shake {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 10px;
+  inset-inline-end: 10px;
+  border: 1px solid color-mix(in srgb, var(--lumi-accent, #7aa2f7) 55%, transparent);
+  border-radius: 6px;
+  padding: 3px 8px;
+  color: var(--lumi-fg, #c0caf5);
+  background: var(--lumi-surface, #1f2335);
+  font: 500 .78em/1.3 Inter, system-ui, sans-serif;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.lumi-pile {
+  position: relative;
+  isolation: isolate;
+  contain: layout paint;
+  box-sizing: border-box;
+  height: clamp(176px, 26vh, 246px);
+  width: 100%;
+  flex: none;
+  overflow: clip;
+  border-radius: 12px;
+  background: radial-gradient(ellipse at 50% 100%,
+    color-mix(in srgb, var(--lumi-accent, #7aa2f7) 10%, transparent), transparent 68%);
+}
+
+.lumi-pile-card {
+  --lumi-pile-ink: var(--lumi-accent, #7aa2f7);
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  width: var(--lumi-pile-card-width);
+  height: var(--lumi-pile-card-height);
+  visibility: hidden;
+  display: block;
+  padding: 9px 10px 8px;
+  padding-inline-start: 27px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  border: 1px solid color-mix(in srgb, var(--lumi-pile-ink) 70%, transparent);
+  border-radius: 8px;
+  color: var(--lumi-fg, #c0caf5);
+  background: linear-gradient(155deg,
+    color-mix(in srgb, var(--lumi-pile-ink) 19%, var(--lumi-raised, #292e42)),
+    var(--lumi-surface, #1f2335) 78%);
+  box-shadow: inset 0 1px color-mix(in srgb, var(--lumi-fg, #c0caf5) 12%, transparent),
+    0 4px 8px rgb(0 0 0 / .24);
+  font: 500 .9em/16px Inter, system-ui, sans-serif;
+  user-select: none;
+  touch-action: none;
+  pointer-events: auto;
+  cursor: grab;
+}
+
+.lumi-pile-text {
+  padding-inline-end: 42px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  max-height: 32px;
+  overflow: hidden;
+}
+
+.lumi-pile-restore {
+  position: absolute;
+  inset-block-end: 3px;
+  inset-inline-end: 4px;
+  border: 0;
+  border-radius: 4px;
+  padding: 1px 5px;
+  color: var(--lumi-fg, #c0caf5);
+  background: color-mix(in srgb, var(--lumi-pile-ink) 32%, var(--lumi-surface, #1f2335));
+  font: 500 .68em/1.35 Inter, system-ui, sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+  pointer-events: auto;
+}
+
+.lumi-pile-shake:focus-visible,
+.lumi-pile-restore:focus-visible { outline: 2px solid var(--lumi-accent, #7aa2f7); outline-offset: 2px; }
+
+.lumi-pile-card:nth-child(3n + 2) { --lumi-pile-ink: var(--lumi-teal, #73daca); }
+.lumi-pile-card:nth-child(3n) { --lumi-pile-ink: var(--lumi-yellow, #e0af68); }
+.lumi-pile-card[data-ready] { visibility: visible; }
+.lumi-pile-card:focus-within { z-index: 1; }
+.lumi-pile-card[data-held] {
+  z-index: 2;
+  border-color: var(--lumi-pile-ink);
+  box-shadow: 0 7px 12px rgb(0 0 0 / .3);
+  cursor: grabbing;
+}
+
+.lumi-pile-card::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 11px;
+  inset-inline-start: 11px;
+  width: 4px;
+  height: 8px;
+  border: solid var(--lumi-pile-ink);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}

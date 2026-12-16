@@ -722,6 +722,7 @@ async function boot() {
 // и выход отменяем (иначе команда открыла бы окно в умирающем процессе или упёрлась в скрытое окно) — Zen просто «открылся» с теми же вкладками, а синхронизация доходит уже без спешки.
 const QUIT_MS = 10000;
 let quitBusy = false, relaunched = false, granted = false, wake = null, hidden = [];
+const driveModule = () => ChromeUtils.importESModule(new URL("lumi-drive.sys.mjs", import.meta.url).href);
 const baseWin = win => win.docShell.treeOwner.QueryInterface(Ci.nsIBaseWindow);
 function hideWindows() {
   hidden = [];
@@ -760,7 +761,7 @@ async function collectSession() {
     return true;
   } catch (e) { log(`quit: session collection failed ${errMsg(e)}`); return false; }
 }
-async function quitSync(Service) {
+async function quitSync(Service, reopened) {
   const reason = Service._checkSync();
   if (reason) { log(`quit: not syncing (${reason}), leaving`); return; } // нет аккаунта в Sync, офлайн, пауза: выходим сразу
   const { SCORE_INCREMENT_XLARGE } = ChromeUtils.importESModule("resource://services-sync/constants.sys.mjs");
@@ -785,19 +786,29 @@ async function quitSync(Service) {
       await Service.sync({ why: "luminoctis-quit" });
       outcome = errCount != e0 ? "error" : "finished";
       log(`quit: sync ${outcome == "error" ? "reported an error" : "finished"} in ${Date.now() - t} ms; left: ${await state()}`);
-    })(), sleep(QUIT_MS).then(() => { outcome ||= "timeout"; }), new Promise(r => (wake = () => { outcome ||= "relaunch"; r(); }))]);
-  } finally { stop = true; wake = null; }
+    })(), sleep(QUIT_MS).then(() => { outcome ||= "timeout"; }), reopened]);
+  } finally { stop = true; }
   if (outcome == "timeout") log(`quit: timeout ${QUIT_MS / 1000} s, leaving (the rest goes at the next launch)`);
-  else if (outcome == "relaunch") log("quit: Zen was launched again, windows shown, quit cancelled");
 }
 // Общее для обычного выхода и для выходов самого мода: окна скрыты, сессия собрана, решение «есть что выгружать», ≤10 с, всё в журнал. Не бросает.
 // Страница с beforeunload («Покинуть сайт?») покажет вопрос уже при выходе: за скрытым окном его не видно и выход «висит». Тогда окна не прячем и синхронизацию не ждём (догонит при следующем запуске).
 const hasBeforeUnload = () => { for (const win of Services.wm.getEnumerator("navigator:browser")) { try { if (win.gBrowser.browsers.some(b => b.hasBeforeUnload)) return true; } catch {} } return false; };
-const beginQuitSync = () => {
+const beginQuitSync = async (drive = null, useMozilla = true) => {
   quitBusy = true; relaunched = false; granted = false;
   if (hasBeforeUnload()) { log("quit: a page has beforeunload, not hiding windows or syncing"); return flushLog(); }
   hideWindows();
-  return quitSync(weave()).catch(e => { console.error("Luminoctis sync (quit):", e); log(`quit: error ${errMsg(e)}`); }).then(() => flushLog());
+  const reopened = new Promise(resolve => { wake = resolve; });
+  try {
+    const mozilla = useMozilla && quitSync(weave(), reopened).catch(e => {
+      console.error("Luminoctis sync (quit):", e);
+      log(`quit: error ${errMsg(e)}`);
+    });
+    await Promise.race([Promise.all([mozilla, drive?.prepareQuit()]), reopened]);
+    if (relaunched) log("quit: Zen was launched again, windows shown, quit cancelled");
+    await flushLog();
+  } finally {
+    wake = null;
+  }
 };
 // «Обновить»/«Перезапустить» мода выходят прямым Services.startup.quit (quit-application-requested он не шлёт): перед ним зовут это.
 // Нет аккаунта, нет движка, офлайн или ошибка — возврат сразу (quitSync сам выходит, если синхронизировать нечего). Окна остаются скрытыми, пока идёт выход; выход не состоялся — через 3 с покажутся.
@@ -811,27 +822,34 @@ export async function syncBeforeQuit(why = "mod") {
     return true;
   } catch (e) { quitBusy = false; console.error("Luminoctis sync (quit):", e); return false; }
 }
-const flushNow = () => { let d = false; flushLog().finally(() => { d = true; }); Services.tm.spinEventLoopUntil("lumi-sync-log", () => d); };
 const quitObserver = {
   observe(subject, topic, data) {
     let flag;
     try { flag = subject.QueryInterface(Ci.nsISupportsPRBool); if (flag.data) { if (signedIn()) log("quit requested: already cancelled by another handler, skipping"); return; } } catch {} // другой обработчик (диалог закрытия вкладок) уже отменил выход
-    if (!signedIn()) return; // без аккаунта — без задержки
+    const drive = driveModule();
+    const useMozilla = signedIn() && !!engine;
+    if (!useMozilla && !drive.getStatus().connected) return;
     if (quitBusy) { log("quit requested again while waiting, ignored"); return; } // повторный запрос на выход во время ожидания не держим
     log(`quit requested (${data || "plain"})`);
-    if (!engine) { log("quit: engine is not registered, leaving"); flushNow(); return; }
     let done = false;
-    beginQuitSync().finally(() => { done = true; });
+    beginQuitSync(drive, useMozilla).catch(console.error).finally(() => { done = true; });
     Services.tm.spinEventLoopUntil("lumi-sync-quit", () => done);
     quitBusy = false;
-    if (relaunched) { try { flag.data = true; } catch {} } // Zen запустили снова — остаёмся
-    else setTimeout(() => { if (!granted) showWindows(); }, 3000); // выход не состоялся (его отменил кто-то после нас) — окна не должны остаться скрытыми
+    if (relaunched) {
+      drive.cancelQuit();
+      if (flag) flag.data = true;
+    } else setTimeout(() => {
+      if (!granted && !quitBusy) {
+        drive.cancelQuit();
+        showWindows();
+      }
+    }, 3000);
   },
 };
 // quit-application-requested шлют Ctrl+Q, меню, перезапуск (данные "restart") и закрытие последнего окна ("lastwindow"); прямой Services.startup.quit (обновление мода) его не шлёт — там syncBeforeQuit()
 Services.obs.addObserver(quitObserver, "quit-application-requested");
 Services.obs.addObserver({ observe: () => (granted = true) }, "quit-application-granted");
-// Повторный запуск Zen во время ожидания: командная строка от нового процесса приходит в этот (state ≠ первого запуска). Наш обработчик идёт раньше браузерного (m-browser) и ничего не забирает.
+// Обычный запуск возвращает прежнее окно. Ссылки и явные команды оставляем Zen.
 const cmdHandler = {
   classID: Components.ID("{6f1d3c1e-7a56-4b0e-9c42-5d0b1e8c7a31}"),
   QueryInterface: ChromeUtils.generateQI(["nsICommandLineHandler", "nsIFactory"]),
@@ -839,6 +857,7 @@ const cmdHandler = {
   handle(cmdLine) {
     if (cmdLine.state == Ci.nsICommandLine.STATE_INITIAL_LAUNCH || !quitBusy) return;
     relaunched = true;
+    if (!cmdLine.length && hooks.hiddenCount()) cmdLine.preventDefault = true;
     showWindows();
     wake?.();
   },

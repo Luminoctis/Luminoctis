@@ -9,8 +9,10 @@
 // (атомарно, store.js); ошибка — плашкой сверху, правка остаётся в памяти. Файлы, изменённые снаружи, перечитываются при возврате на Home.
 import * as md from "./notes-md.mjs";
 import { createLive } from "./notes-live.mjs";
+import { mountPile } from "./notes-pile.js";
 import { JS } from "./paths.js";
 import * as store from "./store.js";
+const completed = ChromeUtils.importESModule(new URL("./completed.mjs", import.meta.url).href);
 const { locale, t } = ChromeUtils.importESModule(JS("lumi-i18n.sys.mjs"));
 
 const root = document.getElementById("lumi-notes");
@@ -41,6 +43,8 @@ let boards = []; // все листы всех рядов подряд: [{ name,
 let layout = null; // раскладка boards.json; meta листа — его запись в layout.rows[].sheets
 let byMeta = new Map(); // meta → лист
 const box = el("div", "lumi-boards");
+const pile = el("div", "lumi-notes-pile");
+pile.hidden = true;
 const errBox = el("div", "lumi-notes-error");
 errBox.hidden = true;
 errBox.title = t("Скрыть");
@@ -53,7 +57,7 @@ hintBox.onclick = e => { if (e.target != hintOpen) hintBox.hidden = true; };
 hintOpen.onclick = () => { hintBox.hidden = true; win.luminoctis?.openSettings("home/home-dir"); };
 let hinted = false;
 const dirHint = () => { if (!hinted) { hinted = true; hintBox.hidden = false; } };
-root.replaceChildren(box, errBox, hintBox);
+root.replaceChildren(box, errBox, hintBox, pile);
 
 // Подсказка про папку — только когда сама папка недоступна (запасная включена, нельзя создать/писать в каталог, список листов не читается). Ошибка диска на одном файле
 // (занят антивирусом/OneDrive/Obsidian) — тихий повтор через 1,5 с, до 3 раз (again; правка остаётся dirty), потом красный текст с причиной.
@@ -114,19 +118,21 @@ const sync = () => { boards = layout.rows.flatMap(r => r.sheets).map(m => byMeta
 const rowOf = b => layout.rows.find(r => r.sheets.includes(b.meta));
 
 // ---------- чтение ----------
-let loading = null, lastSig = null; // lastSig — что лежало на диске при прошлом чтении (то же самое — не перерисовываем)
+let loading = null, lastSig = null, fileSnapshot = null; // сигнатура содержимого и дешёвый снимок файлов для поиска внешних правок
 const SHOW_NOTES = "luminoctis.home.show.notes";
 const wanted = () => !window.browsingContext.usePrivateBrowsing && Services.prefs.getBoolPref(SHOW_NOTES, true); // в приватном окне и при выключенном блоке заметки не читаем
 async function load() {
-  if (!wanted()) return;
-  if (root.querySelector(".lumi-note-editor, .lumi-sheet-rename, .lumi-row-rename, .lumi-sub-input, .lumi-add-input:not(:placeholder-shown)") || document.activeElement?.closest?.(".lumi-live") || drag) return; // идёт ввод — не мешаем (перерисовка убила бы каретку)
+  if (!wanted() || editingNotes()) return; // идёт ввод/запись — не мешаем (перерисовка убила бы каретку)
   try {
     await lp;
     let lay = await md.readLayout();
     if (!lay.rows.some(r => r.sheets.length) && await md.seedDefaults([t("Сегодня"), t("Дела"), t("Идеи")], t("Нажми на текст, чтобы изменить; новый пункт — внизу листа"))) lay = await md.readLayout(); // пусто из-за сбоя чтения — ничего не создаём
+    const readSnapshot = await externalFileSnapshot(lay);
     const old = new Map(boards.map(b => [b.name, b])), map = new Map();
     const raws = new Map(await Promise.all(lay.rows.flatMap(r => r.sheets).map(async m => [m.name, await md.readRaw(m.name)])));
-    const sig = JSON.stringify([lay, [...raws]]);
+    await completed.ready();
+    const sig = JSON.stringify([todayStr(), lay, [...raws]]);
+    fileSnapshot = readSnapshot;
     errBox.hidden = true;
     if (store.usingFallback()) dirHint();
     if (sig == lastSig && !boards.some(b => b.dirty)) return;
@@ -144,6 +150,7 @@ async function load() {
     layoutBase = md.baseOf(lay);
     byMeta = map;
     sync();
+    fileSnapshot = readSnapshot;
     tries.delete(t("прочитать заметки"));
   } catch (e) { return fail(e, t("прочитать заметки"), () => { lastSig = null; reload(); }); }
   render();
@@ -171,11 +178,15 @@ const pathOf = li => li.dataset.p.split(".").map(Number);
 const inside = (p, root) => root.every((v, i) => p[i] === v); // p — это root или его потомок
 const listAt = (b, p) => p.reduce((l, i) => l[i].children, b.cards); // список, в котором лежит пункт с путём p + [i]
 const itemAt = (b, p) => listAt(b, p.slice(0, -1))[p.at(-1)];
-function flat(items, path = [], depth = 0, out = [], more = []) { // дерево → строки экрана (свёрнутые потомки пропущены); more[k] — у предка на уровне k (у самого пункта — more[depth]) есть следующий сосед: нужен линиям дерева
+function flat(items, visible, path = [], depth = 0, out = [], more = []) { // дерево → видимые строки; путь хранит исходные индексы, more — ветки для линий дерева
   items.forEach((c, i) => {
     const m = [...more, i < items.length - 1];
-    out.push([c, [...path, i], depth, m]);
-    if (!collapsed.has(c)) flat(c.children, [...path, i], depth + 1, out, m);
+    const at = [...path, i];
+    if (!visible(c)) flat(c.children, visible, at, depth + 1, out, m);
+    else {
+      out.push([c, at, depth, m]);
+      if (!collapsed.has(c)) flat(c.children, visible, at, depth + 1, out, m);
+    }
   });
   return out;
 }
@@ -314,6 +325,17 @@ function composer(d, field, onKind) {
 function grip(cls, title) { const g = el("div", cls); g.title = title; return g; }
 const grips = s => s.append(grip("lumi-sheet-grip", t("Ширина листа")), grip("lumi-sheet-grip-b", t("Высота листа")), grip("lumi-sheet-grip-c", t("Размер листа")));
 const isDoc = b => b.meta.mode == "doc";
+// Сохраняем путь в исходном дереве для правок и перетаскивания. Незавершённые
+// подпункты и заметки остаются доступны даже у вчерашней задачи.
+function hiddenTasks(board) {
+  const hidden = new Set();
+  function visit(card) {
+    card.children.forEach(visit);
+    if (completed.expired(card)) hidden.add(card);
+  }
+  board.cards.forEach(visit);
+  return hidden;
+}
 function docEl(b) { // живой редактор: правка сразу в b.text, запись — save(b); при уходе фокуса — сразу
   const live = createLive({ text: b.text ?? "", onChange: t => { b.text = t; save(b); }, onCheck: on => { if (on) win.lumiSounds?.play("task-done"); }, onLink: href => win.openTrustedLinkIn(href, "tab"), onBlur: () => flush(b) }).el;
   live.style.setProperty("--lumi-ph", JSON.stringify(t("Нажми, чтобы писать…"))); // подсказка пустого листа (home/notes.css) — CSS сам перевести не может
@@ -334,7 +356,10 @@ function sheetEl(b, row) {
   tools.append(dot);
   if (boards.length > 1) tools.append(ibtn("x", "lumi-sheet-del", t("Удалить лист")));
   if (b.meta.icon) head.append(sheetIcon(b.meta.icon));
-  head.append(el("h3", "lumi-sheet-title", b.name), el("span", "lumi-sheet-count", b.cards.length || ""), tools);
+  const expired = b.showCompleted ? new Set() : hiddenTasks(b);
+  const visible = card => !expired.has(card) && !completed.pileId(card);
+  const count = b.cards.filter(visible).length;
+  head.append(el("h3", "lumi-sheet-title", b.name), el("span", "lumi-sheet-count", count || ""), tools);
   s.append(head);
   if (b.confirm) {
     const c = el("div", "lumi-confirm");
@@ -348,7 +373,7 @@ function sheetEl(b, row) {
     return s;
   }
   const list = el("ul", "lumi-cards"), today = todayStr();
-  list.append(...flat(b.cards).map(([c, p, depth, more]) => cardEl(c, p, depth, today, more)));
+  list.append(...flat(b.cards, visible).map(([c, p, depth, more]) => cardEl(c, p, depth, today, more)));
   const foot = el("footer", "lumi-sheet-foot"), input = inputBox("lumi-add-input"), d = (b.draft ??= freshDraft(b));
   input.placeholder = t("Новый пункт…");
   input.addEventListener("keydown", e => {
@@ -391,6 +416,7 @@ function rowEl(r) {
   return row;
 }
 function render() {
+  completed.reconcile(boards);
   const keep = new Map([...box.querySelectorAll(".lumi-sheet")].map(s => [s._b, s.querySelector(".lumi-cards")?.scrollTop ?? 0]));
   const left = new Map([...box.querySelectorAll(".lumi-row")].map(r => [r._r, r.querySelector(".lumi-row-scroll").scrollLeft]));
   for (const e of box.querySelectorAll(".lumi-live")) e.lumiDestroy?.();
@@ -449,6 +475,11 @@ function rowMenu(r, x, y) {
 }
 function sheetMenu(b, x, y) {
   openMenu(x, y, m => m.append(
+    ...(!isDoc(b) && hiddenTasks(b).size ? [item((b.showCompleted ? "✓ " : "") + t("Показать выполненные задачи"), () => {
+      closeMenu();
+      b.showCompleted = !b.showCompleted;
+      render();
+    })] : []),
     item(t("Цвет листа"), () => setMenu(palette(b.meta.color, k => { b.meta.color = k; changed(); }))),
     item(t("Переименовать"), () => { closeMenu(); openRename(b); }),
     item(t("Иконка…"), () => pickIcon(b, x, y)),
@@ -795,14 +826,71 @@ box.addEventListener("dblclick", e => {
   const b = e.target.closest(".lumi-sheet-title")?.closest(".lumi-sheet")?._b;
   if (b) openRename(b);
 });
+function setTaskChecked(board, card, checked) {
+  card.check = checked;
+  completed.toggle(card);
+  if (checked) win.lumiSounds?.play("task-done");
+  save(board);
+  render();
+}
+
+function findPileCard(cards, id) {
+  for (const card of cards) {
+    if (completed.pileId(card) === id) return card;
+    const child = findPileCard(card.children, id);
+    if (child) return child;
+  }
+}
+
+function restorePileCard(id) {
+  for (const board of boards) {
+    const card = findPileCard(board.cards, id);
+    if (card) {
+      setTaskChecked(board, card, false);
+      return;
+    }
+  }
+}
+
+function fallFromSheet(row) {
+  const rect = row.getBoundingClientRect();
+  const copy = el("div", "lumi-falling-task");
+  copy.inert = true;
+  copy.setAttribute("aria-hidden", "true");
+  copy.dir = "auto";
+  copy.append("✓ ", row.querySelector(".lumi-card-body").cloneNode(true));
+  Object.assign(copy.style, {
+    left: rect.left + "px",
+    top: rect.top + "px",
+    width: rect.width + "px",
+    minHeight: rect.height + "px",
+  });
+  copy.style.setProperty("--cc", getComputedStyle(row).getPropertyValue("--cc"));
+  document.body.append(copy);
+  const fall = copy.animate([
+    { transform: "translateY(0) rotate(0)", opacity: 1 },
+    { transform: "translateY(12px) rotate(2deg)", offset: .24, opacity: 1 },
+    { transform: `translateY(${innerHeight - rect.top + 60}px) rotate(12deg)`, opacity: 1 },
+  ], { duration: 620, easing: "ease-in" });
+  fall.onfinish = fall.oncancel = () => copy.remove();
+}
+
 box.addEventListener("change", e => {
   if (!e.target.matches(".lumi-card input[type=checkbox]")) return;
   const b = e.target.closest(".lumi-sheet")._b;
-  const path = pathOf(e.target.closest(".lumi-card"));
-  itemAt(b, path).check = e.target.checked;
-  if (e.target.checked) win.lumiSounds?.play("task-done"); // при снятии галочки молчим
-  save(b);
-  render(); // зачёркивание, счётчики и цвет дат зависят от галочки
+  const row = e.target.closest(".lumi-card");
+  const path = pathOf(row);
+  const card = itemAt(b, path);
+  const checked = e.target.checked;
+  const moved = checked && completed.enabled();
+  const keepFocus = document.activeElement === e.target;
+  if (moved && !matchMedia("(prefers-reduced-motion: reduce)").matches) fallFromSheet(row);
+  setTaskChecked(b, card, checked);
+  if (moved && keepFocus) {
+    const sheet = sheetNode(b);
+    (sheet.querySelector(".lumi-card input[type=checkbox]") ?? sheet.querySelector(".lumi-add-input"))
+      ?.focus({ preventScroll: true });
+  }
   cardLi(b, path)?.querySelector("input[type=checkbox]")?.classList.add("pop");
 });
 box.addEventListener("contextmenu", e => {
@@ -1056,18 +1144,70 @@ box.addEventListener("drop", e => {
 box.addEventListener("dragend", endDrag); // Esc или мимо — всё плавно возвращается
 
 // возврат на Home — перечитать (файл могли поправить снаружи); уход — дописать несохранённое
+function editingNotes() {
+  return !!(root.querySelector(".lumi-note-editor, .lumi-sheet-rename, .lumi-row-rename, .lumi-sub-input, .lumi-add-input:not(:placeholder-shown)") ||
+    document.activeElement?.closest?.(".lumi-live") || drag);
+}
+async function externalFileSnapshot(currentLayout = layout) {
+  const names = currentLayout?.rows.flatMap(row => row.sheets.map(sheet => sheet.name)) ?? boards.map(board => board.name);
+  const paths = [store.path("notes/boards.json"), ...names.map(name => store.path(`notes/${name}.md`))];
+  return JSON.stringify(await Promise.all(paths.map(async path => {
+    try { const stat = await IOUtils.stat(path); return [path, stat.type, stat.size, stat.lastModified]; }
+    catch (error) { return [path, error.name]; }
+  })));
+}
+let checkingExternal = false;
+async function checkExternalFiles() {
+  if (checkingExternal || document.hidden || !wanted() || editingNotes() || boards.some(board => board.dirty) || !boards.length) return;
+  checkingExternal = true;
+  try {
+    const snapshot = await externalFileSnapshot();
+    if (fileSnapshot != null && snapshot != fileSnapshot) await reload();
+  } finally { checkingExternal = false; }
+}
 document.addEventListener("visibilitychange", () => (document.hidden ? flushAll() : reload()));
 window.addEventListener("focus", reload);
 window.addEventListener("pagehide", flushAll);
+const externalRefresh = setInterval(checkExternalFiles, 1500);
+root.addEventListener("focusout", () => setTimeout(checkExternalFiles), true);
 const onDir = () => flushAll().then(() => { hinted = false; hintBox.hidden = true; boards = []; lastSig = null; reload(); });
-const onShow = () => reload();
+const onShow = () => { watchCompleted(); reload(); };
 const onChanged = () => reload();
 const onNew = () => { for (const b of boards) { b.kind = undefined; b.draft = null; } lastSig = null; reload(); }; // новый вид по умолчанию — всем строкам ввода
 Services.prefs.addObserver(DIR, onDir);
 Services.prefs.addObserver(NEW, onNew);
 Services.prefs.addObserver(SHOW_NOTES, onShow);
 Services.obs.addObserver(onChanged, md.CHANGED);
+let shownDay = todayStr();
+let stopWatching;
+function watchCompleted() {
+  if (!wanted()) {
+    stopWatching?.();
+    stopWatching = undefined;
+    return;
+  }
+  if (stopWatching) return;
+  shownDay = todayStr();
+  const stopPile = mountPile(pile, {
+    onRestore: restorePileCard,
+    shakeLabel: t("Встряхнуть карточки"),
+    restoreLabel: t("Вернуть задачу"),
+  });
+  let physics = completed.enabled();
+  const unsubscribe = completed.subscribe(() => {
+    const enabled = completed.enabled();
+    if (shownDay == todayStr() && physics == enabled) return;
+    shownDay = todayStr();
+    physics = enabled;
+    lastSig = null;
+    reload();
+  });
+  stopWatching = () => { stopPile(); unsubscribe(); };
+}
+watchCompleted();
 window.addEventListener("unload", () => {
+  clearInterval(externalRefresh);
+  stopWatching?.();
   Services.prefs.removeObserver(DIR, onDir);
   Services.prefs.removeObserver(NEW, onNew);
   Services.prefs.removeObserver(SHOW_NOTES, onShow);

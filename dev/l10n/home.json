@@ -1,4 +1,37 @@
 {
+  "Встряхнуть карточки": {
+    "en": "Shake cards",
+    "zh": "摇晃卡片",
+    "es": "Sacudir las tarjetas",
+    "ar": "هز البطاقات",
+    "pt": "Sacudir cartões",
+    "id": "Guncangkan kartu",
+    "fr": "Secouer les cartes",
+    "ja": "カードを揺らす",
+    "de": "Karten schütteln"
+  },
+  "Вернуть задачу": {
+    "en": "Restore task",
+    "zh": "恢复任务",
+    "es": "Restaurar tarea",
+    "ar": "استعادة المهمة",
+    "pt": "Restaurar tarefa",
+    "id": "Pulihkan tugas",
+    "fr": "Rétablir la tâche",
+    "ja": "タスクを戻す",
+    "de": "Aufgabe wiederherstellen"
+  },
+  "Показать выполненные задачи": {
+    "en": "Show completed tasks",
+    "zh": "显示已完成的任务",
+    "es": "Mostrar tareas completadas",
+    "ar": "إظهار المهام المكتملة",
+    "pt": "Mostrar tarefas concluídas",
+    "id": "Tampilkan tugas yang selesai",
+    "fr": "Afficher les tâches terminées",
+    "ja": "完了したタスクを表示",
+    "de": "Erledigte Aufgaben anzeigen"
+  },
   "В LumiNotes": {
     "en": "To LumiNotes",
     "zh": "添加到 LumiNotes",

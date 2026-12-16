@@ -1,0 +1,142 @@
+/* LumiTime settings. The available panel width can differ from the viewport. */
+#lumi-time-panel[data-panel="settings"] > .lt-panel-body {
+  max-width: none;
+  padding: 0;
+  overflow: hidden;
+}
+
+.lt-settings {
+  --lt-settings-surface: color-mix(in srgb, var(--lumi-surface) 62%, transparent);
+  --lt-settings-active: color-mix(in srgb, var(--lumi-accent) 18%, var(--lt-settings-surface));
+  container: lt-settings / inline-size;
+  display: flex;
+  flex: 1;
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+
+.lt-settings-layout {
+  display: grid;
+  grid-template-columns: clamp(10rem, 27cqi, 14rem) minmax(0, 1fr);
+  inline-size: 100%;
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+
+.lt-settings-nav,
+.lt-settings-content {
+  min-inline-size: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--lumi-raised) transparent;
+}
+
+.lt-settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 10px;
+  border-inline-end: 1px solid var(--lt-line);
+  background: color-mix(in srgb, var(--lumi-surface) 33%, transparent);
+}
+
+#lumi-time-panel .lt-settings-nav button {
+  flex: none;
+  min-block-size: 38px;
+  padding: 6px 12px;
+  border-inline-start: 3px solid transparent;
+  background: transparent;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+#lumi-time-panel .lt-settings-nav button[aria-current="true"] {
+  border-inline-start-color: var(--lumi-accent);
+  background: var(--lt-settings-active);
+  font-weight: 650;
+}
+
+.lt-settings-content {
+  overflow-x: hidden;
+  padding: clamp(12px, 3cqi, 28px);
+  overscroll-behavior: contain;
+}
+
+.lt-settings-section {
+  max-inline-size: 54rem;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+
+#lumi-time-panel .lt-settings-title {
+  margin: 0 0 12px;
+  color: var(--lumi-fg);
+  font-size: clamp(16px, 3cqi, 22px);
+  font-weight: 650;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.lt-settings-card,
+.lt-settings-section .lt-goal-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: clamp(10px, 2cqi, 16px);
+  border: 1px solid var(--lt-line);
+  border-radius: 12px;
+  background: var(--lt-settings-surface);
+}
+
+.lt-settings-section[data-section="goals"] > .lt-settings-card {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+#lumi-time-panel .lt-settings-section .lt-goal-settings > h3 {
+  margin: 0;
+  color: var(--lumi-fg);
+  font-size: 13px;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.lt-settings-section p { margin: 0; }
+.lt-settings-section input,
+.lt-settings-section textarea,
+.lt-settings-section button { max-inline-size: 100%; }
+.lt-settings-section :is(.lt-toggle, .lt-row, .lt-field) > * { min-inline-size: 0; }
+.lt-settings-section .lt-toggle input { flex: none; }
+.lt-settings-section .lt-preset input { flex-basis: 9rem; }
+.lt-settings-section .lt-sites { box-sizing: border-box; }
+.lt-settings-section .lt-preset-item + .lt-preset-item { margin-block-start: 5px; }
+.lt-settings-section .lt-settings-path {
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--lt-line);
+}
+
+@container lt-settings (max-width: 37rem) {
+  .lt-settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .lt-settings-nav {
+    flex-direction: row;
+    padding: 8px 10px;
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--lt-line);
+    overflow-y: hidden;
+  }
+
+  #lumi-time-panel .lt-settings-nav button {
+    border-inline-start-color: transparent;
+    white-space: nowrap;
+  }
+
+  #lumi-time-panel .lt-settings-nav button[aria-current="true"] {
+    border-inline-start-color: transparent;
+    border-block-end-color: var(--lumi-accent);
+  }
+}

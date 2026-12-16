@@ -150,8 +150,12 @@ function ensure() {
   document.addEventListener("keydown", e => { if (e.key == "Escape" && current && !e.defaultPrevented) { e.preventDefault(); closePanel(); } });
 }
 export const panelName = () => current;
-// section — якорь внутри панели (data-section), к которому прокрутить: «Изменить» в мини-окне ведёт на настройки → «Каждый день»
-const toSection = section => section && body.querySelector(`[data-section="${CSS.escape(section)}"]`)?.scrollIntoView({ block: "start" });
+// «Изменить» в мини-окне открывает категорию «Каждый день» в настройках большого LumiTime.
+function toSection(section) {
+  if (!section) return;
+  if (view?.showSection) view.showSection(section);
+  else body.querySelector(`[data-section="${CSS.escape(section)}"]`)?.scrollIntoView({ block: "start" });
+}
 export function openPanel(name, section) {
   ensure();
   if (current == name) return document.body.hasAttribute("lumi-full") ? toSection(section) : closePanel(); // в большом режиме панель всегда открыта: повтор клика ничего не делает
@@ -192,11 +196,54 @@ function settingsView(root) {
   const list = (value, valid, onchange) => h("input", { type: "text", value: value.join(", "),
     on: { change: e => { const v = [...new Set(e.target.value.split(",").map(x => Number(x.trim())))]; const ok = v.length && v.every(valid); e.target.classList.toggle("lt-bad", !ok); if (ok) onchange(v); } } });
 
-  let dailyBox = null, daysBox = null;
-  function render() {
-    const S = E.data.settings;
-    fill(root, 
-      h("h3", { text: t("Фокус и перерыв") }),
+  const dailyBox = h("div", { class: "lt-dl" }), daysBox = h("div", { class: "lt-dl" });
+  const stats = statsSettingsControls();
+  const nav = h("nav", { class: "lt-settings-nav", "aria-label": t("Разделы настроек") });
+  const content = h("div", { class: "lt-settings-content" });
+  const categories = new Map([
+    ["timer", t("Фокус и перерыв"), timerSettings],
+    ["presets", t("Пресеты"), presetSettings],
+    ["topics", t("Темы"), topicSettings],
+    ["sound", t("Звук и уведомления"), soundSettings],
+    ["goals", t("Цели"), goalControls],
+    ["days", t("Дни"), () => [
+      h("p", { class: "lt-dim", text: t("У каждого дня свой набор задач «Каждый день». Если дней несколько, первое открытие LumiTime за сутки спросит, какой сегодня.") }),
+      daysBox,
+    ]],
+    ["daily", t("Каждый день"), dailySettings],
+    ["blocking", t("Блок сайтов"), blockingSettings, t("Блок сайтов без пресета")],
+    ["stats", t("Статистика"), () => stats.controls],
+  ].map(([key, label, build, title = label]) => {
+    const id = "lt-settings-" + key, heading = id + "-title";
+    const button = h("button", { type: "button", text: label, "data-category": key, "aria-controls": id,
+      on: { click: () => showSection(key) } });
+    const card = h("div", { class: "lt-settings-card" });
+    const section = h("section", { id, class: "lt-settings-section", hidden: true, "data-section": key, "aria-labelledby": heading },
+      h("h3", { id: heading, class: "lt-settings-title", text: title }), card);
+    const render = () => fill(card, build(E.data.settings, render));
+    return [key, { button, section, render }];
+  }));
+
+  let selected = null;
+  function showSection(key) {
+    const next = categories.get(key);
+    if (!next) return;
+    content.scrollTop = 0;
+    if (next == selected) return;
+    closeIconPicker();
+    if (selected) {
+      selected.section.hidden = true;
+      selected.button.removeAttribute("aria-current");
+      next.render();
+    }
+    selected = next;
+    selected.section.hidden = false;
+    selected.button.setAttribute("aria-current", "true");
+    selected.button.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+
+  function timerSettings(S, render) {
+    return [
       h("div", { class: "lt-rows" }, S.pairs.map((p, i) => draggable(h("div", { class: "lt-row" },
         h("span", { class: "lt-row-label", text: t("Пара {0}", i + 1) }),
         num(p.focus, 1, 720, 1, v => E.validMinutes(v) && !void save(n => (n.pairs[i].focus = v))),
@@ -214,8 +261,11 @@ function settingsView(root) {
       field(t("Длинный перерыв после N фокусов (через запятую)"), list(S.counts, E.validCount, v => save(n => {
         n.counts = v; n.presets = n.presets.filter(x => v.includes(x.every));
       }).then(render))),
-
-      h("h3", { text: t("Пресеты") }),
+      h("p", { class: "lt-settings-path lt-dim", text: t("Файлы: {0}", store.path("time")) }),
+    ];
+  }
+  function presetSettings(S, render) {
+    return [
       h("div", { class: "lt-rows" }, S.presets.length ? S.presets.map((p, i) => h("div", { class: "lt-preset-item" }, h("div", { class: "lt-row lt-preset" },
         h("input", { type: "text", value: presetName(p.name), maxLength: 60, on: { change: e => { const v = e.target.value.trim(); e.target.classList.toggle("lt-bad", !v); if (v) save(n => (n.presets[i].name = v)); } } }),
         select(S.pairs.map((x, j) => [j, `${x.focus}/${x.rest}`]), p.pairIndex, v => save(n => (n.presets[i].pairIndex = Number(v)))),
@@ -225,12 +275,14 @@ function settingsView(root) {
         h("button", { class: "lt-x", title: t("Удалить пресет"), text: "×", on: { click: () => save(n => n.presets.splice(i, 1)).then(render) } })),
         h("details", { class: "lt-block", open: p.block.enabled },
           h("summary", { text: p.block.enabled ? t("Блок сайтов · включён") : t("Блок сайтов") }),
-          blockEditor(S, i)))).map(el => draggable(el, (from, to) => E.reorderSetting("presets", from, to).then(render), el.firstChild))
+          blockEditor(S, i, render)))).map(el => draggable(el, (from, to) => E.reorderSetting("presets", from, to).then(render), el.firstChild))
         : h("p", { class: "lt-dim lt-empty", text: t("Пресетов нет — добавь первый") })),
       h("button", { class: "lt-add", text: t("+ Пресет"), on: { click: () => save(n => n.presets.push({ id: crypto.randomUUID(), name: t("Новый пресет"),
         pairIndex: 0, longBreak: n.longBreaks[0], every: n.counts[0], topic: "", block: { enabled: false, sites: [], breaks: false } })).then(render) } }),
-
-      h("h3", { text: t("Темы") }),
+    ];
+  }
+  function topicSettings(S, render) {
+    return [
       h("p", { class: "lt-dim", text: t("Список тем в выпадающем списке таймера. «Новая тема…» там же добавляет тему сюда. Переименование меняет и цели по теме; старые записи журнала остаются под прежним названием.") }),
       h("div", { class: "lt-rows" }, S.topics.map((tp, i) => draggable(h("div", { class: "lt-row" },
         h("button", { class: "lt-swatch lt-swatch-btn" + (topicColor(tp) ? "" : " lt-swatch-none"), title: t("Цвет темы"), "aria-label": t("Цвет темы"), style: topicColor(tp) ? `background:${topicColor(tp)}` : null,
@@ -254,56 +306,59 @@ function settingsView(root) {
         while (n.topics.some(x => x.toLocaleLowerCase() == t("Тема {0}", k).toLocaleLowerCase())) k++;
         n.topics.push(t("Тема {0}", k));
       }).then(render) } }),
-
-      h("h3", { text: t("Звук и уведомления") }),
+    ];
+  }
+  function soundSettings(S, render) {
+    return [
       toggle(t("Звук"), S.sound, v => save(n => (n.sound = v))),
       field(t("Сигнал"), select(E.SOUND_PRESETS.map(k => [k, t("Сигнал {0}", k)]), S.soundPreset, v => save(n => (n.soundPreset = v)))),
       h("div", { class: "lt-field" }, h("span", { text: t("Свой файл (заменяет сигнал)") }),
         h("div", { class: "lt-row" },
           h("span", { class: "lt-file", title: S.soundFile, text: S.soundFile ? S.soundFile.split(/[\\/]/).pop() : t("не выбран") }),
-          h("button", { text: t("Выбрать…"), on: { click: pickSound } }),
+          h("button", { text: t("Выбрать…"), on: { click: () => pickSound(render) } }),
           S.soundFile && h("button", { class: "lt-x", title: t("Убрать файл"), text: "×", on: { click: () => save(n => (n.soundFile = "")).then(render) } }))),
       field(t("Громкость: {0}%", S.volume), h("input", { type: "range", min: 0, max: 100, step: 5, value: S.volume,
         on: { input: e => (e.target.previousSibling.textContent = t("Громкость: {0}%", e.target.value)), change: e => save(n => (n.volume = Number(e.target.value))) } })),
       h("div", { class: "lt-row" }, h("button", { text: t("▶ Проверить звук"), on: { click: () => E.playSound() } }), // играет выбранный сигнал
         h("button", { text: t("Проверить уведомление"), on: { click: () => E.notify(t("Уведомления LumiTime работают.")) } })),
       toggle(t("Системные уведомления"), S.systemNotifications, v => save(n => (n.systemNotifications = v)), t("Когда время фокуса или перерыва вышло")),
-
-      goalSettings(t("Цели на серию дней"), "streakGoalsEnabled", "streakGoalHours", "topicStreakGoals"),
+    ];
+  }
+  function goalControls(S, render) {
+    return [
+      goalSettings(t("Цели на серию дней"), "streakGoalsEnabled", "streakGoalHours", "topicStreakGoals", render),
       h("div", { class: "lt-row" }, h("span", { class: "lt-dim", text: t("Серия — дни подряд с фокусом.") }),
         confirmButton(t("Сбросить серию"), t("Точно сбросить?"), () => { E.endStreak(); render(); })),
       field(t("Неделя начинается с"), select([1, 2, 3, 4, 5, 6, 0].map(d => [d, dateTitle(`2024-01-0${d || 7}`, { weekday: "long" })]), S.weekStart, v => save(n => (n.weekStart = Number(v))))),
-      goalSettings(t("Цели на неделю"), "weekGoalsEnabled", "weekGoalHours", "topicWeekGoals"),
-      goalSettings(t("Цели на месяц"), "monthGoalsEnabled", "monthGoalHours", "topicMonthGoals"),
-
-      h("h3", { text: t("Дни"), "data-section": "days" }),
-      h("p", { class: "lt-dim", text: t("У каждого дня свой набор задач «Каждый день». Если дней несколько, первое открытие LumiTime за сутки спросит, какой сегодня.") }),
-      daysBox = h("div", { class: "lt-dl" }),
-
-      h("h3", { text: t("Каждый день"), "data-section": "daily" }),
+      goalSettings(t("Цели на неделю"), "weekGoalsEnabled", "weekGoalHours", "topicWeekGoals", render),
+      goalSettings(t("Цели на месяц"), "monthGoalsEnabled", "monthGoalHours", "topicMonthGoals", render),
+    ];
+  }
+  function dailySettings(S) {
+    return [
       toggle(t("Показывать «Каждый день»"), S.dailyEnabled, v => save(n => (n.dailyEnabled = v)), t("Ежедневные задачи в окне LumiTime и их статистика")),
-      dailyBox = h("div", { class: "lt-dl" }),
-
-      h("h3", { text: t("Блок сайтов без пресета") }),
-      h("p", { class: "lt-dim", text: t("Блок настраивается у каждого пресета (выше, «Блок сайтов»). Здесь — для таймера «Свой», когда длительности выбраны вручную.") }),
+      dailyBox,
+    ];
+  }
+  function blockingSettings(S) {
+    return [
+      h("p", { class: "lt-dim", text: t("Блок для каждого пресета настраивается в разделе «Пресеты». Здесь можно задать блок для таймера «Свой», когда длительности выбраны вручную.") }),
       blockEditor(S, -1),
-
-      h("p", { class: "lt-dim", text: t("Файлы: {0}", store.path("time")) }),
-    );
+    ];
   }
   // блок сайтов пресета i (или «Свой», i = -1): вкл/выкл, «и в перерывах», список
-  function blockEditor(S, i) {
+  function blockEditor(S, i, render) {
     const b = i < 0 ? { enabled: S.blockEnabled, sites: S.blockSites, breaks: S.blockBreaks } : S.presets[i].block;
     const set = (n, k, v) => (i < 0 ? (n[{ enabled: "blockEnabled", sites: "blockSites", breaks: "blockBreaks" }[k]] = v) : (n.presets[i].block[k] = v));
     return h("div", { class: "lt-block-body" },
-      toggle(t("Блокировать сайты"), b.enabled, v => save(n => set(n, "enabled", v)).then(() => i >= 0 && render()),
+      toggle(t("Блокировать сайты"), b.enabled, v => save(n => set(n, "enabled", v)).then(render),
         t("Пока идёт фокус (не пауза), эти сайты и их поддомены открываются заглушкой «Фокус — вернись после чч:мм»")),
       toggle(t("Блокировать и в перерывах"), b.breaks, v => save(n => set(n, "breaks", v)), t("Строгий режим: сайты закрыты и во время перерыва. Выключено — только во время фокуса")),
       h("textarea", { class: "lt-sites", rows: 4, placeholder: "youtube.com\nreddit.com", value: b.sites.join("\n"),
         on: { change: e => save(n => set(n, "sites", e.target.value.split(/[\s,]+/).map(E.normDomain).filter(Boolean)))
           .then(() => (e.target.value = (i < 0 ? E.data.settings.blockSites : E.data.settings.presets[i].block.sites).join("\n"))) } }));
   }
-  function goalSettings(title, onKey, totalKey, topicsKey) {
+  function goalSettings(title, onKey, totalKey, topicsKey, render) {
     const S = E.data.settings;
     return h("div", { class: "lt-goal-settings" },
       h("h3", { text: title }),
@@ -326,16 +381,61 @@ function settingsView(root) {
           n[topicsKey].push({ topic: n.topics.find(x => !used.has(x.toLocaleLowerCase())) ?? t("Тема {0}", n[topicsKey].length + 1), hours: 1 });
         }).then(render) } })));
   }
-  function pickSound() {
+  function pickSound(render) {
     const fp = Cc["@mozilla.org/filepicker;1"].createInstance(Ci.nsIFilePicker);
     fp.init(window.browsingContext, t("Звук LumiTime"), Ci.nsIFilePicker.modeOpen);
     fp.appendFilter(t("Аудио"), "*.mp3;*.wav;*.ogg;*.oga;*.m4a;*.aac;*.flac;*.opus;*.webm");
     fp.open(rv => { if (rv == Ci.nsIFilePicker.returnOK && fp.file) save(n => (n.soundFile = fp.file.path)).then(render); });
   }
-  const renderDaily = () => { closeIconPicker(); daysEditor(daysBox); dailyEditor(dailyBox); };
-  render();
-  renderDaily();
-  return { update(kind) { if (kind == "load") { render(); renderDaily(); } else if (kind == "daily") renderDaily(); } };
+  function renderDaily() {
+    closeIconPicker();
+    daysEditor(daysBox);
+    dailyEditor(dailyBox);
+  }
+  function renderAll() {
+    categories.forEach(({ render }) => render());
+    renderDaily();
+  }
+  let stopped = false;
+  function stop() {
+    if (stopped) return;
+    stopped = true;
+    window.removeEventListener("unload", stop);
+    closeIconPicker();
+    stats.stop();
+  }
+
+  window.addEventListener("unload", stop, { once: true });
+  categories.forEach(({ button, section }) => { nav.append(button); content.append(section); });
+  fill(root, h("div", { class: "lt-settings" }, h("div", { class: "lt-settings-layout" }, nav, content)));
+  renderAll();
+  showSection("timer");
+  return {
+    showSection,
+    update(kind) {
+      if (kind == "load") renderAll();
+      else if (kind == "daily") renderDaily();
+    },
+    stop,
+  };
+}
+
+function statsSettingsControls() {
+  const physicsPref = "luminoctis.notes.physics", prefs = Services.prefs;
+  const physicsValue = () => prefs.getBoolPref(physicsPref, true);
+  const physics = toggle(t("Падающие карточки LumiNotes"), physicsValue(), v => prefs.setBoolPref(physicsPref, v),
+    t("Выполненные задачи падают под ряды LumiNotes на главной. На следующий день они скрываются из списка даже без анимации."));
+  const checkbox = physics.querySelector("input");
+  checkbox.dataset.timePref = physicsPref;
+  const refreshPhysics = () => { checkbox.checked = physicsValue(); };
+  prefs.addObserver(physicsPref, refreshPhysics);
+
+  return {
+    controls: [physics],
+    stop() {
+      prefs.removeObserver(physicsPref, refreshPhysics);
+    },
+  };
 }
 
 // ---------- Настройки: «Каждый день» (список задач: добавить, переименовать, удалить, порядок перетаскиванием, значок) ----------
@@ -428,31 +528,59 @@ function liveTick(render) {
 }
 
 // ---------- Статистика ----------
+function chartSeries() {
+  return [["focus", "focusMs", t("Фокус")], ["pause", "pauseMs", t("Паузы")], ["break", "breakMs", t("Перерывы")]];
+}
+
+function chartBars(bucket, topics, x, width, y) {
+  let total = 0;
+  const segment = (ms, kind, color = null) => {
+    const bottom = y(total), top = y(total += ms);
+    return s("rect", { x, width, y: top, height: bottom - top, class: `lt-bar-${kind}`,
+      rx: kind == "break" ? 3 : null, style: color && `fill:${color}` });
+  };
+  return [topics.map(([topic, ms]) => segment(ms, "focus", topicColor(topic))),
+    bucket.pauseMs > 0 && segment(bucket.pauseMs, "pause"),
+    bucket.breakMs > 0 && segment(bucket.breakMs, "break")];
+}
+
+function chartLegend(st) {
+  return h("div", { class: "lt-legend" },
+    st.topics.map(([tp]) => h("span", { class: "lt-key-focus", style: `--kc:${topicColor(tp) ?? "var(--lumi-accent)"}`, text: topicName(tp) })),
+    st.pauseMs > 0 && h("span", { class: "lt-key-pause", text: t("Паузы") }),
+    h("span", { class: "lt-key-break", text: t("Перерывы") }));
+}
+
 function statsView(root) {
   // вкладка Неделя/Месяц/Год запоминается локально (pref, не синхронизируется); период — всегда текущий
   const RANGE_PREF = "luminoctis.time.stats-range", saved = Services.prefs.getStringPref(RANGE_PREF, "week");
   let period = ["week", "month", "year"].includes(saved) ? saved : "week", at = new Date(E.now());
-  const chart = st => {
+  const chart = (st, max) => {
     const tasks = E.data.settings.dailyEnabled && !E.data.dailyError ? E.data.daily.tasks : [], CELL = 12, PITCH = 15;
-    const W = 640, H = 220, L = tasks.length ? 104 : 34, B = 22, T = 8, SH = tasks.length ? 8 + tasks.length * PITCH : 0, max = Math.max(0, ...st.buckets.map(b => b.focusMs + b.pauseMs + b.breakMs));
-    const ticks = E.chartYAxisTicks(max, period), top = ticks.at(-1) * 3600000, y = ms => H - B - (H - B - T) * ms / top;
+    const W = 640, H = 220, L = tasks.length ? 104 : 34, T = 8, bottom = H - 22;
+    const SH = tasks.length ? 8 + tasks.length * PITCH : 0;
     const bw = (W - L) / st.buckets.length, gap = Math.min(6, bw * 0.25);
-    // отметки «Каждый день» под столбцами (та же ось X): неделя/месяц — клетка на день (клик: пусто → ✓ → ✗ → пусто), год — заливка по доле сделанных дней месяца
+    const width = bw - gap, xFor = i => L + i * bw + gap / 2, center = i => xFor(i) + width / 2;
+    const ticks = E.chartYAxisTicks(max, period);
+    const top = (ticks.at(-1) ?? 1) * 3600000, y = ms => bottom - (bottom - T) * ms / top;
+    // Отметки «Каждый день» используют те же центры дат во всех режимах.
     const today = E.dailyToday(), { marks } = E.data.daily, onDay = (k, d) => E.wasOnDay(E.data.daily, k, d), anyIco = tasks.some(k => dailyIcon(k.icon)); // имена в одну колонку, даже если значок не у всех
     const stack = () => tasks.map((k, r) => {
       const y0 = H + 8 + r * PITCH, ds = E.dailyStatsOf(k.id), name = k.name.length > 11 ? k.name.slice(0, 10) + "…" : k.name;
+      const streak = t("Серия"), streakDays = t("{0} дн", ds.current), allTime = t("За всё время");
       const ico = dailyIcon(k.icon);
       ico?.setAttribute("x", 2); ico?.setAttribute("y", y0 - 1); ico?.setAttribute("width", CELL + 2); ico?.setAttribute("height", CELL + 2);
       return s("g", { class: "lt-dr", "data-id": k.id },
-        s("title", {}, `${k.name}\n${t("Серия")}: ${t("{0} дн", ds.current)} · ${t("За всё время")}: ${ds.pctAll === null ? "—" : ds.pctAll + "%"}`),
+        s("title", {}, `${k.name}\n${streak}: ${streakDays} · ${allTime}: ${ds.pctAll === null ? "—" : ds.pctAll + "%"}`),
         ico, s("text", { x: anyIco ? 20 : 4, y: y0 + CELL - 2, class: "lt-axis" }, name),
         st.buckets.map((b, i) => {
-          const x = L + i * bw + gap / 2, w = bw - gap, cw = Math.min(w, period == "year" ? 30 : CELL), cx = x + (w - cw) / 2;
+          const cw = Math.min(width, period == "year" ? 30 : CELL), cx = center(i) - cw / 2;
           if (period == "year") {
             let n = 0, m = 0;
             for (let d = b.startDate < k.created ? k.created : b.startDate; d <= today && d < b.endDate; d = E.shiftDate(d, 1)) if (onDay(k, d)) { m++; n += marks[d]?.[k.id] === 1; }
+            const count = t("{0} из {1}", n, m);
             return s("g", { class: "lt-dc lt-dc-ro" + (m ? "" : " lt-dc-off"), "data-date": b.key },
-              s("title", {}, m ? `${k.name} — ${b.label}: ${t("{0} из {1}", n, m)}` : k.name),
+              s("title", {}, m ? `${k.name} — ${b.label}: ${count}` : k.name),
               s("rect", { x: cx, y: y0, width: cw, height: CELL, rx: 3, class: "lt-dc-box" }),
               m > 0 && n > 0 && s("rect", { x: cx, y: y0, width: cw, height: CELL, rx: 3, class: "lt-dc-fill", style: `fill-opacity:${(0.2 + 0.8 * n / m).toFixed(2)}` }));
           }
@@ -466,24 +594,29 @@ function statsView(root) {
             v !== undefined && s("text", { x: cx + cw / 2, y: y0 + CELL - 3, class: "lt-dc-mark" }, v === 1 ? "✓" : "✗"));
         }));
     });
-    return s("svg", { viewBox: `0 0 ${W} ${H + SH}`, class: "lt-chart", role: "img", "aria-label": t("График фокуса и перерывов"), style: SH ? `max-height:${Math.round(260 * (H + SH) / H)}px` : null },
+    return s("svg", { viewBox: `0 0 ${W} ${H + SH}`, class: "lt-chart", role: "group", "aria-label": t("График фокуса и перерывов"), style: SH ? `max-height:${Math.round(260 * (H + SH) / H)}px` : null },
       ticks.map(tk => s("g", {}, s("line", { x1: L, x2: W, y1: y(tk * 3600000), y2: y(tk * 3600000), class: "lt-grid" }),
         s("text", { x: L - 6, y: y(tk * 3600000) + 4, "text-anchor": "end", class: "lt-axis" }, t("{0} ч", tk)))),
       st.buckets.map((b, i) => {
-        const x = L + i * bw + gap / 2, w = bw - gap;
-        let acc = 0; const segs = st.topics.filter(([tp]) => b.topics[tp] > 0).map(([tp]) => [tp, b.topics[tp]]);
-        return s("g", { class: "lt-bar" },
-          s("title", {}, [t("{0}: фокус {1}, перерывы {2}", b.label, hm(b.focusMs), hm(b.breakMs)), ...(b.pauseMs > 0 ? [t("Паузы") + ": " + hm(b.pauseMs)] : []), ...segs.map(([tp, ms]) => topicName(tp) + ": " + hm(ms))].join("\n")),
-          segs.map(([tp, ms]) => { const y0 = y(acc), y1 = y(acc += ms); return s("rect", { x, width: w, y: y1, height: y0 - y1, class: "lt-bar-focus", style: "fill:" + (topicColor(tp) ?? "var(--lumi-accent)") }); }),
-          b.pauseMs > 0 && s("rect", { x, width: w, y: y(b.focusMs + b.pauseMs), height: y(b.focusMs) - y(b.focusMs + b.pauseMs), class: "lt-bar-pause" }),
-          b.breakMs > 0 && s("rect", { x, width: w, y: y(b.focusMs + b.pauseMs + b.breakMs), height: y(b.focusMs + b.pauseMs) - y(b.focusMs + b.pauseMs + b.breakMs), rx: 3, class: "lt-bar-break" }),
-          (period != "month" || i % 2 == 0 || st.buckets.length < 20) && s("text", { x: x + w / 2, y: H - 6, "text-anchor": "middle", class: "lt-axis" }, b.label));
+        const topics = st.topics.filter(([tp]) => b.topics[tp] > 0).map(([tp]) => [tp, b.topics[tp]]);
+        const date = dateTitle(b.startDate, period == "year" ? { month: "long", year: "numeric" } : undefined);
+        const details = [t("{0}: фокус {1}, перерывы {2}", date, hm(b.focusMs), hm(b.breakMs))];
+        if (b.pauseMs > 0) details.push(t("Паузы") + ": " + hm(b.pauseMs));
+        details.push(...topics.map(([tp, ms]) => topicName(tp) + ": " + hm(ms)));
+        return s("g", { class: "lt-chart-bucket lt-bar", "data-date": b.key,
+          role: "img", tabindex: 0, "aria-label": details.join(". ") },
+          s("title", {}, details.join("\n")),
+          chartBars(b, topics, xFor(i), width, y),
+          (period != "month" || i % 2 == 0 || st.buckets.length < 20) && s("text", { x: center(i), y: H - 6, "text-anchor": "middle", class: "lt-axis" }, b.label),
+          s("rect", { x: L + i * bw, y: T, width: bw, height: bottom - T, class: "lt-chart-hit" }));
       }), stack());
   };
   function render() {
+    const active = document.activeElement;
     const st = E.buildStatistics(E.recordsWithLive(), period, at), maxTopic = st.topics[0]?.[1] ?? 0;
+    const max = Math.max(...st.buckets.map(b => b.focusMs + b.pauseMs + b.breakMs));
     const go = dir => { at = E.shiftStatisticsDate(at, period, dir); render(); };
-    fill(root, 
+    fill(root,
       h("div", { class: "lt-seg" }, [["week", t("Неделя")], ["month", t("Месяц")], ["year", t("Год")]].map(([p, lb]) =>
         h("button", { text: lb, "aria-pressed": String(p == period), on: { click: () => { period = p; Services.prefs.setStringPref(RANGE_PREF, p); render(); } } }))),
       h("div", { class: "lt-period" }, h("button", { class: "lt-nav-arrow", title: t("Назад"), text: "‹", on: { click: () => go(-1) } }),
@@ -494,8 +627,8 @@ function statsView(root) {
         [[t("Фокус"), clockOf(st.focusMs)], [t("Перерывы"), clockOf(st.breakMs)], ...(st.pauseMs > 0 ? [[t("Паузы"), clockOf(st.pauseMs)]] : []), [t("Сессий фокуса"), String(st.focusSessions)],
           [t("Средняя сессия"), clockOf(st.averageFocusMs)], [t("Дней с фокусом"), String(st.focusDays)]]
           .map(([k, v], i) => h("div", { class: `lt-card${i == 0 ? " lt-card-main" : ""}` }, h("small", { text: k }), h("b", { text: v })))),
-      chart(st),
-      h("div", { class: "lt-legend" }, st.topics.map(([tp]) => h("span", { class: "lt-key-focus", style: `--kc:${topicColor(tp) ?? "var(--lumi-accent)"}`, text: topicName(tp) })), st.pauseMs > 0 && h("span", { class: "lt-key-pause", text: t("Паузы") }), h("span", { class: "lt-key-break", text: t("Перерывы") })),
+      chart(st, max),
+      chartLegend(st),
       h("h3", { text: t("По темам") }),
       st.topics.length ? h("div", { class: "lt-topics" }, st.topics.map(([tp, ms]) => h("div", { class: "lt-topic" },
         topicTag(tp), h("span", { class: "lt-dim", text: `${clockOf(ms)} · ${Math.round(ms / st.focusMs * 100)}%` }),
@@ -505,9 +638,18 @@ function statsView(root) {
       dailyStatsBlock(),
       E.data.journalError && h("p", { class: "lt-error", text: E.data.journalError }),
     );
+    if (active?.classList.contains("lt-chart-bucket")) {
+      root.querySelector(`.lt-chart-bucket[data-date="${active.dataset.date}"]`)?.focus({ preventScroll: true });
+    }
   }
   render();
-  return { update(kind) { if (kind != "settings") render(); }, stop: liveTick(render) };
+  const stopTick = liveTick(render);
+  function stop() {
+    document.defaultView?.removeEventListener("unload", stop);
+    stopTick();
+  }
+  document.defaultView?.addEventListener("unload", stop, { once: true });
+  return { update(kind) { if (kind != "settings") render(); }, stop };
 }
 
 // ---------- Комментарий дня ----------

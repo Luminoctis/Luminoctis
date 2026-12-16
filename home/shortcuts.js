@@ -198,10 +198,22 @@ const cleanup = async guid => { // пустая подпапка удаляет�
 };
 
 // окна: «+», «Изменить», «Переименовать», подтверждение. fields: [[подпись, подсказка, значение]]; onSubmit(значения, поля) → false = остаться
-const addUrl = raw => { // без схемы — https://; нужен нормальный хост (домен.зона, localhost или IP)
-  const t = raw.trim();
-  if (!t || /\s/.test(t)) return null;
+const addUrl = raw => {
+  const t = raw.trim().replace(/^"(.+)"$/, "$1"); // «Копировать как путь» в Проводнике
+  if (!t) return null;
   try {
+    if (/^[a-z]:[\\/]/i.test(t)) {
+      if (!/\.html?$/i.test(t)) return null;
+      const file = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+      file.initWithPath(t.replaceAll("/", "\\")); // # и % в имени файла — часть пути
+      return Services.io.newFileURI(file).spec;
+    }
+    if (/^file:/i.test(t)) {
+      const url = new URL(t);
+      if (url.hostname || !/^\/[a-z]:\/.+\.html?$/i.test(decodeURIComponent(url.pathname))) return null;
+      return url.href;
+    }
+    if (/\s/.test(t)) return null;
     const u = new URL(/^https?:\/\//i.test(t) ? t : "https://" + t);
     return /^(localhost|\d{1,3}(\.\d{1,3}){3}|.+\..{2,})$/.test(u.hostname) ? u.href : null;
   } catch { return null; }
@@ -233,7 +245,14 @@ function openDialog({ head, text, fields = [], ok, onSubmit }) {
   (inputs[0] ?? okB).focus();
   inputs[0]?.select();
 }
-const domain = href => new URL(href).hostname.replace(/^www\./, "");
+function shortcutTitle(href) {
+  const url = new URL(href);
+  if (url.protocol == "file:") {
+    const name = url.pathname.split("/").at(-1);
+    try { return decodeURIComponent(name) || href; } catch { return name || href; }
+  }
+  return url.hostname.replace(/^www\./, "") || href;
+}
 function openAdd(side) {
   openDialog({ head: t("Новый ярлык"), ok: t("Добавить"), fields: [[t("Адрес"), "example.com"], [t("Название"), t("можно оставить пустым")]],
     async onSubmit([u, t], [ui]) {
@@ -242,7 +261,7 @@ function openAdd(side) {
       let ok = true;
       const guid = PlacesUtils.history.makeGuid(), R = rightSet();
       if (side == "r") { R.add(guid); saveRight(R); } // колонка запоминается до вставки — плитка сразу встанет в правую
-      await mutate(async () => { try { await B.insert({ guid, parentGuid: folder(), url: href, title: t.trim() || domain(href) }); } catch { ok = false; } });
+      await mutate(async () => { try { await B.insert({ guid, parentGuid: folder(), url: href, title: t.trim() || shortcutTitle(href) }); } catch { ok = false; } });
       if (!ok) { R.delete(guid); saveRight(R); ui.classList.add("bad"); return false; } // папки нет и т. п.
     } });
 }
@@ -250,7 +269,7 @@ const edit = n => openDialog({ head: t("Изменить ярлык"), ok: t("С
   async onSubmit([u, t], [ui]) {
     const href = u.trim() == n.uri ? n.uri : addUrl(u);
     if (!href) { ui.classList.add("bad"); ui.focus(); return false; }
-    await mutate(() => B.update({ guid: n.guid, url: href, title: t.trim() || domain(href).replace(/^$/, href) }));
+    await mutate(() => B.update({ guid: n.guid, url: href, title: t.trim() || shortcutTitle(href) }));
   } });
 const rename = n => openDialog({ head: t("Переименовать папку"), ok: t("Сохранить"), fields: [[t("Название"), t("Папка"), n.title]],
   onSubmit: ([nm]) => mutate(() => B.update({ guid: n.guid, title: nm.trim() || t("Папка") })) });

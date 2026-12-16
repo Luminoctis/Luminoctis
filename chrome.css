@@ -328,26 +328,27 @@
     &:hover { box-shadow: var(--lumi-rail-glow) !important; }
     /* над кнопкой тащат вкладку из полосы — сюда она переедет (js/lumi-rail.uc.js) */
     &[lumi-drop-target] { box-shadow: var(--lumi-rail-glow) !important; border-color: var(--lumi-accent); background: var(--lumi-raised) !important; color: var(--lumi-accent); }
-    /* точка контейнера в правом нижнем углу. Zen рисует свой ::after (точку по центру) при нехватке места
-     * и при наведении; userChrome — пользовательский уровень, он уступает стилям Zen, поэтому всё с !important */
+    /* Скрываем точку Zen. Ниже одна общая точка контейнера для пространств и закрепов. */
     &::after { display: none !important; }
-    &[lumi-container]::after {
-      content: "" !important; display: block !important; opacity: 1 !important; filter: none !important;
-      position: absolute !important; inset: auto 2px 2px auto !important;
-      transform: none !important; translate: none !important; scale: none !important; transition: none !important;
-      width: 6px !important; height: 6px !important; border-radius: 50% !important;
-      background: var(--lumi-dot) !important;
-    }
-    &[lumi-container="blue"] { --lumi-dot: var(--lumi-blue); }
-    &[lumi-container="turquoise"] { --lumi-dot: var(--lumi-teal); }
-    &[lumi-container="green"] { --lumi-dot: var(--lumi-green); }
-    &[lumi-container="yellow"] { --lumi-dot: var(--lumi-yellow); }
-    &[lumi-container="orange"] { --lumi-dot: var(--lumi-orange); }
-    &[lumi-container="red"] { --lumi-dot: var(--lumi-red); }
-    &[lumi-container="pink"] { --lumi-dot: var(--lumi-pink); }
-    &[lumi-container="purple"] { --lumi-dot: var(--lumi-purple); }
-    &[lumi-container="toolbar"] { --lumi-dot: var(--lumi-fg); }
   }
+}
+#lumi-rail :is(#zen-workspaces-button toolbarbutton, .lumi-pin)[lumi-container] {
+  &::after {
+    content: "" !important; display: block !important; opacity: 1 !important; filter: none !important;
+    position: absolute !important; inset: auto auto -1px calc(50% - 3px) !important; pointer-events: none;
+    transform: none !important; translate: none !important; scale: none !important; transition: none !important;
+    width: 6px !important; height: 6px !important; border-radius: 50% !important;
+    background: var(--lumi-dot, var(--lumi-fg)) !important;
+  }
+  &[lumi-container="blue"] { --lumi-dot: var(--lumi-blue); }
+  &[lumi-container="turquoise"] { --lumi-dot: var(--lumi-teal); }
+  &[lumi-container="green"] { --lumi-dot: var(--lumi-green); }
+  &[lumi-container="yellow"] { --lumi-dot: var(--lumi-yellow); }
+  &[lumi-container="orange"] { --lumi-dot: var(--lumi-orange); }
+  &[lumi-container="red"] { --lumi-dot: var(--lumi-red); }
+  &[lumi-container="pink"] { --lumi-dot: var(--lumi-pink); }
+  &[lumi-container="purple"] { --lumi-dot: var(--lumi-purple); }
+  &[lumi-container="gray"] { --lumi-dot: var(--lumi-muted); }
 }
 /* Остаток нижней полосы Zen (библиотека, «+») рейке не нужен */
 #zen-sidebar-foot-buttons { display: none !important; }
@@ -1462,10 +1463,7 @@ zen-library {
   &:hover::before, &[lumi-home-open]::before { box-shadow: var(--gx-glow); }
 }
 :scope[lumi-private] #lumi-logo[lumi-tasks]::before { display: block; background: var(--lumi-raised); }
-:scope[lumi-gx] #lumi-rail #zen-workspaces-button toolbarbutton {
-  &[active="true"] { box-shadow: var(--gx-glow-soft); }
-  &[lumi-container]::after { inset: auto auto 3px 3px !important; }
-}
+:scope[lumi-gx] #lumi-rail #zen-workspaces-button toolbarbutton[active="true"] { box-shadow: var(--gx-glow-soft); }
 /* закрепы: фон и рамка — в ::before (значки-счётчики снаружи не режутся) */
 :scope[lumi-gx] .lumi-pin {
   isolation: isolate; border-radius: 0; background: transparent; border-color: transparent !important;

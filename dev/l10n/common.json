@@ -108,5 +108,71 @@
     "fr": "Accueil",
     "ja": "ホーム",
     "de": "Startseite"
+  },
+  "Цели": {
+    "en": "Goals",
+    "zh": "目标",
+    "es": "Objetivos",
+    "ar": "الأهداف",
+    "pt": "Metas",
+    "id": "Target",
+    "fr": "Objectifs",
+    "ja": "目標",
+    "de": "Ziele"
+  },
+  "Падающие карточки LumiNotes": {
+    "en": "Falling LumiNotes cards",
+    "zh": "LumiNotes 卡片下落",
+    "es": "Caída de tarjetas de LumiNotes",
+    "ar": "سقوط بطاقات LumiNotes",
+    "pt": "Queda dos cartões do LumiNotes",
+    "id": "Kartu LumiNotes jatuh",
+    "fr": "Chute des cartes LumiNotes",
+    "ja": "LumiNotes カードの落下",
+    "de": "Fallende LumiNotes-Karten"
+  },
+  "Выполненные задачи падают под ряды LumiNotes на главной. На следующий день они скрываются из списка даже без анимации.": {
+    "en": "Completed tasks fall to the bottom of LumiNotes on Home. The next day, they are hidden from the list even when the animation is off.",
+    "zh": "已完成的任务会落到主页上的 LumiNotes 底部。即使关闭动画，这些任务也会在次日从列表中隐藏。",
+    "es": "Las tareas completadas caen a la parte inferior de LumiNotes en Inicio. Al día siguiente se ocultan de la lista, incluso con la animación desactivada.",
+    "ar": "تسقط المهام المكتملة إلى أسفل LumiNotes في الصفحة الرئيسية. وفي اليوم التالي تختفي من القائمة حتى عند إيقاف الحركة.",
+    "pt": "As tarefas concluídas caem para a parte inferior do LumiNotes na página inicial. No dia seguinte, são ocultadas da lista mesmo com a animação desativada.",
+    "id": "Tugas yang selesai jatuh ke bagian bawah LumiNotes di halaman Beranda. Keesokan harinya, tugas tersebut disembunyikan dari daftar meski animasi dimatikan.",
+    "fr": "Les tâches terminées tombent sous LumiNotes sur la page d’accueil. Le lendemain, elles disparaissent de la liste même si l’animation est désactivée.",
+    "ja": "完了したタスクはホームにある LumiNotes の下に落ちます。アニメーションをオフにしていても、翌日にはリストに表示されなくなります。",
+    "de": "Erledigte Aufgaben fallen unter die LumiNotes-Reihen auf der Startseite. Am nächsten Tag werden sie auch bei ausgeschalteter Animation in der Liste ausgeblendet."
+  },
+  "Блок для каждого пресета настраивается в разделе «Пресеты». Здесь можно задать блок для таймера «Свой», когда длительности выбраны вручную.": {
+    "en": "Set up site blocking for each preset in Presets. Use this section for the Custom timer when you choose durations manually.",
+    "zh": "在「预设」中分别设置各预设的网站屏蔽。在此处设置手动选择时长时「自定义」计时器的网站屏蔽。",
+    "es": "Configura el bloqueo de sitios de cada preajuste en «Preajustes». Usa esta sección para el temporizador personalizado cuando elijas las duraciones manualmente.",
+    "ar": "اضبط حظر المواقع لكل إعداد مسبق في قسم الإعدادات المسبقة. استخدم هذا القسم للمؤقت المخصص عند اختيار المدد يدويًا.",
+    "pt": "Configure o bloqueio de sites de cada predefinição em «Predefinições». Use esta seção para o temporizador personalizado ao escolher as durações manualmente.",
+    "id": "Atur pemblokiran situs tiap prasetel di bagian Prasetel. Gunakan bagian ini untuk timer kustom saat memilih durasi secara manual.",
+    "fr": "Configurez le blocage des sites de chaque préréglage dans « Préréglages ». Utilisez cette section pour le minuteur personnalisé lorsque vous choisissez les durées manuellement.",
+    "ja": "プリセットごとのサイトブロックは「プリセット」で設定します。時間を手動で選ぶ「カスタム」タイマーの設定はここで行います。",
+    "de": "Die Websitesperre für jede Voreinstellung wird unter „Voreinstellungen“ festgelegt. Hier stellst du die Sperre für den benutzerdefinierten Timer ein, wenn du die Dauer manuell wählst."
+  },
+  "Контейнер": {
+    "en": "Container",
+    "zh": "容器",
+    "es": "Contenedor",
+    "ar": "الحاوية",
+    "pt": "Contêiner",
+    "id": "Kontainer",
+    "fr": "Conteneur",
+    "ja": "コンテナー",
+    "de": "Container"
+  },
+  "По умолчанию": {
+    "en": "Default",
+    "zh": "默认",
+    "es": "Predeterminado",
+    "ar": "افتراضي",
+    "pt": "Padrão",
+    "id": "Bawaan",
+    "fr": "Par défaut",
+    "ja": "既定",
+    "de": "Standard"
   }
 }

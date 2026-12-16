@@ -1,0 +1,14 @@
+/* LumiTime: интерактивная область столбцов графика статистики. */
+.lt-chart .lt-chart-hit {
+  fill: transparent;
+  pointer-events: all;
+}
+
+.lt-chart .lt-chart-bucket:focus-visible { outline: none; }
+.lt-chart .lt-chart-bucket:is(:hover, :focus-visible) .lt-chart-hit {
+  fill: color-mix(in srgb, var(--lumi-fg) 8%, transparent);
+}
+.lt-chart .lt-chart-bucket:focus-visible .lt-chart-hit {
+  stroke: var(--lumi-fg);
+  vector-effect: non-scaling-stroke;
+}

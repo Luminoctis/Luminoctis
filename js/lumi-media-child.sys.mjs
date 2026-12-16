@@ -29,6 +29,62 @@ export class LumiMediaChild extends JSWindowActorChild {
   tabGain = 1; // громкость вкладки (меню вкладки): GainNode на каждом <audio>/<video>, 1 = без усиления
   tabCtx = null;
   tabNodes = new Map(); // media -> GainNode (Map, чтобы перебирать); createMediaElementSource у элемента можно вызвать один раз
+  detachedNodes = new WeakMap(); // detached <audio> -> {source, gain}; ключ не удерживается сильно
+  detachedGains = new Set(); // WeakRef на gain узлы коротких звуков
+  detachedHooked = false;
+
+  // new Audio() остаётся вне DOM. Ловим только play detached same-origin audio и не трогаем page volume.
+  tabHookDetachedAudio() {
+    if (this.detachedHooked) return;
+    const doc = this.document, docUrl = doc?.location;
+    if (!docUrl || !/^https?:$/.test(docUrl.protocol) || !this.isLoopback(docUrl.hostname)) return;
+    const win = this.contentWindow, pageProto = win.wrappedJSObject.HTMLMediaElement?.prototype;
+    const proto = win.HTMLMediaElement?.prototype, nativePlay = proto?.play, nativePause = proto?.pause;
+    if (!pageProto || !nativePlay || !nativePause || !Cu?.exportFunction) return;
+    const owner = this;
+    Cu.exportFunction(function (...args) {
+      const media = XPCNativeWrapper(this);
+      try { if (media instanceof win.HTMLAudioElement) owner.attachDetached(media); } catch {}
+      return Reflect.apply(nativePlay, media, args);
+    }, pageProto, { defineAs: "play" });
+    Cu.exportFunction(function (...args) {
+      const media = XPCNativeWrapper(this);
+      try { if (media instanceof win.HTMLAudioElement) owner.disconnectDetached(media); } catch {}
+      return Reflect.apply(nativePause, media, args);
+    }, pageProto, { defineAs: "pause" });
+    this.detachedHooked = true;
+  }
+
+  attachDetached(media) {
+    const doc = this.document, win = this.contentWindow;
+    if (media.isConnected || media.localName != "audio" || !media.src) return;
+    let url;
+    try { url = new win.URL(media.currentSrc || media.src, doc.location.href); } catch { return; }
+    const host = url.hostname.toLowerCase();
+    if (!/^https?:$/.test(url.protocol) || !this.isLoopback(host) || url.origin != doc.location.origin) return;
+    let nodes = this.detachedNodes.get(media), ctx = this.tabCtx;
+    if (!nodes) {
+      ctx ??= this.tabCtx = new win.AudioContext();
+      const source = ctx.createMediaElementSource(media), gain = ctx.createGain();
+      gain.gain.value = this.tabGain;
+      source.connect(gain); gain.connect(ctx.destination);
+      nodes = { source, gain, connected: true }; this.detachedNodes.set(media, nodes);
+      this.detachedGains.add(new WeakRef(gain));
+      media.addEventListener("ended", () => this.disconnectDetached(media));
+    } else {
+      nodes.gain.gain.value = this.tabGain;
+      if (!nodes.connected) { nodes.source.connect(nodes.gain); nodes.gain.connect(ctx.destination); nodes.connected = true; }
+    }
+    if (ctx.state == "suspended") ctx.resume();
+  }
+
+  isLoopback(host) { host = host.toLowerCase(); return host == "localhost" || host == "::1" || host == "[::1]" || /^127(?:\.\d{1,3}){3}$/.test(host); }
+
+  disconnectDetached(media) {
+    const nodes = this.detachedNodes.get(media);
+    if (!nodes?.connected) return;
+    try { nodes.source.disconnect(); nodes.gain.disconnect(); nodes.connected = false; } catch {}
+  }
 
   // Вешаем GainNode на media (и на добавленные позже — по событию play). shortcut: чужой источник без CORS после createMediaElementSource немеет — на 100% не трогаем
   tabAttach(m) {
@@ -43,6 +99,8 @@ export class LumiMediaChild extends JSWindowActorChild {
 
   tabApply(gain) {
     this.tabGain = gain;
+    this.tabHookDetachedAudio();
+    for (const ref of this.detachedGains) { const node = ref.deref(); if (node) node.gain.value = gain; else this.detachedGains.delete(ref); }
     if (gain == 1 && !this.tabCtx) return 0; // ни разу не трогали — не перехватываем звук страницы
     if (!this.tabHooked) {
       this.tabHooked = true;
@@ -157,7 +215,7 @@ export class LumiMediaChild extends JSWindowActorChild {
     const media = [...(this.document?.querySelectorAll("video, audio") ?? [])];
     if (name == "tabVolume") { // число 0..2 — выставить; без числа — прочитать {gain, nodes, state}
       if (typeof data == "number") this.tabApply(data);
-      return { gain: this.tabGain, nodes: this.tabNodes.size, state: this.tabCtx?.state ?? null, real: [...this.tabNodes.values()].map(g => g.gain.value) };
+      return { gain: this.tabGain, nodes: this.tabNodes.size, detached: [...this.detachedGains].map(r => r.deref()?.gain.value).filter(Number.isFinite), state: this.tabCtx?.state ?? null, real: [...this.tabNodes.values()].map(g => g.gain.value) };
     }
     if (name == "get") {
       const m = media.find(m => !m.paused) ?? media[0], site = this.read(); // шкала сайта первична: у YouTube Music громкость медиа — пересчёт ползунка (кривая)

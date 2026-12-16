@@ -293,3 +293,18 @@ section.lumi-ghost > .lumi-cards { overflow: visible; flex: none; padding: 0; }
 
 /* размер листа прилип к размеру другого листа: тонкая акцентная рамка у обоих (без анимаций) */
 .lumi-sheet.lumi-snap { outline: 1px solid color-mix(in srgb, var(--lumi-accent, #7aa2f7) 85%, transparent); outline-offset: 3px; }
+.lumi-falling-task {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border-radius: 12px;
+  color: var(--lumi-fg);
+  border: 1px solid color-mix(in srgb, var(--cc, var(--lumi-accent)) 50%, transparent);
+  background: color-mix(in srgb, var(--cc, var(--lumi-accent)) 22%, var(--lumi-bg1));
+  box-shadow: 0 8px 24px #0003;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

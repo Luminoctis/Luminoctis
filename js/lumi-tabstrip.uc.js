@@ -141,7 +141,11 @@ UC_API.Windows.waitWindowLoading(window).then(() => {
     for (const attr of ["selected", "multiselected"]) tile.toggleAttribute(attr, halves.some(half => half.hasAttribute(attr)));
   };
   const SPLIT_HALF = 120; // база одной половины, px (chrome.css: .lumi-split)
-  // Вкладки полосы и папки пространства в порядке документа: фишка стоит там, где в списке Zen стоит папка
+  const BEFORE_FOLDER = "luminoctis-before-folder";
+  const beforeFolder = tab => SessionStore.getCustomTabValue(tab, BEFORE_FOLDER);
+  const canAnchor = tab => !tab.isZenFolder && !tab.pinned && !splitOf(tab);
+  // Zen держит папки среди закреплённых. Обычная вкладка может визуально стоять перед папкой,
+  // оставаясь обычной вкладкой; идентификатор папки сохраняется вместе с вкладкой.
   const stripEntries = () => {
     const seen = new Set(); // вкладки одной split-группы — одна запись
     const entries = stripTabs().filter(tab => {
@@ -153,6 +157,13 @@ UC_API.Windows.waitWindowLoading(window).then(() => {
       if (folder.getAttribute("zen-workspace-id") != space || folder.group) continue;
       const at = entries.findIndex(el => folder.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
       entries.splice(at < 0 ? entries.length : at, 0, folder);
+    }
+    const folders = new Map(entries.filter(entry => entry.isZenFolder).map(folder => [folder.id, folder]));
+    for (const tab of entries.filter(canAnchor)) {
+      const folder = folders.get(beforeFolder(tab));
+      if (!folder) continue;
+      entries.splice(entries.indexOf(tab), 1);
+      entries.splice(entries.indexOf(folder), 0, tab);
     }
     return entries;
   };
@@ -569,7 +580,7 @@ UC_API.Windows.waitWindowLoading(window).then(() => {
   // Остальные вкладки расступаются (luminoctis.gap, js/lumi-rail.uc.js), показывая, куда встанет перетаскиваемая;
   // бросили — расступившиеся стоят, пока ряд не пересоберётся (render), потом встают на место без прыжка.
   // Тащить можно и строку списка папки (источник — folderPanel): бросок на полосу выводит вкладку из папки в обычные.
-  // Бросок на фишку папки (середина, не крайние 12px) кладёт вкладку в папку родным folder.addTabs (закрепляет её, как Zen).
+  // Бросок на середину фишки кладёт вкладку в папку родным folder.addTabs (закрепляет её, как Zen); края оставляют щель рядом.
   const dropIndex = x => {
     // куда встанет: перед первой вкладкой, чья середина правее курсора (середины — без учёта сдвига расступившихся)
     const list = liveItems();
@@ -578,13 +589,15 @@ UC_API.Windows.waitWindowLoading(window).then(() => {
       return x < r.left - luminoctis.shiftOf(el, "x") + r.width / 2;
     });
     if (i < 0) i = list.length;
-    // обычная вкладка (в т.ч. вышедшая из папки) не встаёт среди закрепов и фишек — они всегда левее обычных; папка и закреп — наоборот, не правее
+    // У обычной вкладки есть визуальная позиция перед папкой. Split View и закрепы сохраняют ограничения Zen.
     const first = list.findIndex(el => el.tab && !el.tab.pinned), end = first < 0 ? list.length : first;
-    return dragged?.isZenFolder || (dragged?.pinned && !folderOf(dragged)) ? Math.min(i, end) : Math.max(i, end); // закреп с рейки (dragged нет) — как обычная вкладка
+    if (dragged?.pinned && !dragged.isZenFolder && !folderOf(dragged)) return Math.min(i, end);
+    if (dragged && splitOf(dragged)) return Math.max(i, end);
+    return i;
   };
   // Фишка под курсором — по месту БЕЗ сдвигов (shiftOf), а не по цели события: расступание соседей и сама фишка при «рядом» едут, и решение по тому,
   // что сейчас под курсором, прыгало «в папку» ↔ «рядом» (фишка уезжала из-под курсора и возвращалась, таймер раскрытия сбрасывался).
-  // chipHold — гистерезис: решили «в папку» — держим, пока курсор не вышел за край (запас 4px вместо 12), иначе дрожь руки на границе дёргала вкладку.
+  // chipHold смягчает границу середины на 4px, чтобы дрожь курсора не переключала подсветку и щель каждый кадр.
   let chipHold = null;
   const chipAt = event => {
     const rr = row.getBoundingClientRect();
@@ -599,7 +612,8 @@ UC_API.Windows.waitWindowLoading(window).then(() => {
   const folderTarget = event => {
     const chip = (dragged || luminoctis.dragPin) && !dragged?.isZenFolder && !splitOf(dragged) && chipAt(event); // плитку Split View в папку не кладём
     if (!chip || (dragged && folderOf(dragged) === chip.folder)) return null;
-    const r = chip.getBoundingClientRect(), left = r.left - luminoctis.shiftOf(chip, "x"), edge = Math.min(chip === chipHold ? 4 : 12, r.width / 4);
+    const r = chip.getBoundingClientRect(), left = r.left - luminoctis.shiftOf(chip, "x");
+    const edge = r.width / 4 - (chip === chipHold ? 4 : 0); // центральная половина фишки, остальное — вставка рядом
     return event.clientX > left + edge && event.clientX < left + r.width - edge ? chip : null;
   };
   const clearTarget = () => row.querySelectorAll("[drop-into]").forEach(el => el.removeAttribute("drop-into"));
@@ -640,6 +654,7 @@ UC_API.Windows.waitWindowLoading(window).then(() => {
   const beginDrag = (event, primary, set, inPanel) => {
     dragged = primary;
     dragSet = set;
+    if (!inPanel) luminoctis.dragFolder = primary?.isZenFolder && !primary.group ? primary : null;
     // гаснет, когда снимок для курсора уже сделан; ставим до всего остального — сбой ниже не должен оставить тянущуюся строку/вкладку негаснущей
     setTimeout(() => {
       if (!dragged) return;
@@ -795,7 +810,7 @@ UC_API.Windows.waitWindowLoading(window).then(() => {
     const list = liveItems();
     const into = folderTarget(event);
     chipHold = into;
-    hoverFolder(chipAt(event));
+    hoverFolder(chipAt(event), !!into);
     if (track) track.into = !!into;
     if (into) { // на фишку: подсветка, щель и черта не нужны; вкладка у курсора — картинкой (едущая закрыла бы подсветку), на месте — гаснет
       into.toggleAttribute("drop-into", true);
@@ -852,9 +867,11 @@ UC_API.Windows.waitWindowLoading(window).then(() => {
   });
   let pinDropped = false;
   onZone("drop", event => {
-    if (dragged || !luminoctis.dragPin) return;
-    const url = luminoctis.pinStartURL(luminoctis.dragPin);
-    dragged = gBrowser.addTrustedTab(url); // дальше — обычный бросок вкладки на это место
+    const pin = luminoctis.dragPin;
+    if (dragged || !pin) return;
+    const url = luminoctis.pinStartURL(pin);
+    const options = pin.userContextId ? { userContextId: pin.userContextId, skipRoute: true } : undefined;
+    dragged = gBrowser.addTrustedTab(url, options); // дальше — обычный бросок вкладки на это место
     gBrowser.selectedTab = dragged;
     dragSet = [dragged];
     pinDropped = true;
@@ -875,6 +892,7 @@ UC_API.Windows.waitWindowLoading(window).then(() => {
     if (track?.follow && !into && track.attached) { const el = entryItem(dragged); landing = { el, x: el.getBoundingClientRect().left, t: Date.now() }; }
     if (into) {
       const tabs = dragSet;
+      for (const tab of tabs) SessionStore.deleteCustomTabValue(tab, BEFORE_FOLDER);
       dragged = null; // у вкладки, ушедшей в папку, из полосы пропадёт элемент — dragend до row не дойдёт
       dragSet = [];
       track = null;
@@ -889,18 +907,58 @@ UC_API.Windows.waitWindowLoading(window).then(() => {
     if (dragOpened) hideFolder(); // список раскрылся наведением, бросили на полосу — закрываем
     const visible = stripEntries();
     const i = dropIndex(event.clientX);
-    if (dragSet.length > 1 || dragged.isZenFolder) { // папка или несколько вкладок: встают подряд перед первым из остальных правее места броска
+    if (dragSet.every(canAnchor) && visible.some(entry => entry.isZenFolder)) {
+      const target = visible.slice(i).find(entry => !dragSet.includes(entry) && (entry.isZenFolder || !entry.pinned));
+      const anchor = target?.isZenFolder ? target.id : target ? beforeFolder(target) : "";
+      let previous = visible.slice(0, i).findLast(entry => canAnchor(entry) && !dragSet.includes(entry) && beforeFolder(entry) === anchor);
+      for (const tab of dragSet) {
+        if (anchor) SessionStore.setCustomTabValue(tab, BEFORE_FOLDER, anchor);
+        else SessionStore.deleteCustomTabValue(tab, BEFORE_FOLDER);
+        if (target && !target.isZenFolder) gBrowser.moveTabBefore(tab, splitOf(target) ?? target);
+        else if (previous) gBrowser.moveTabAfter(tab, previous);
+        previous = tab;
+      }
+      schedule();
+      return;
+    }
+    if (dragged.isZenFolder) {
+      const rest = visible.filter(entry => entry !== dragged);
+      const slot = visible.slice(0, i).filter(entry => entry !== dragged).length;
+      const ordered = [...rest];
+      ordered.splice(Math.min(slot, ordered.length), 0, dragged);
+      let nextFolder = null;
+      for (const entry of [...ordered].reverse()) {
+        if (entry.isZenFolder) nextFolder = entry.id;
+        else if (canAnchor(entry)) {
+          if (nextFolder) SessionStore.setCustomTabValue(entry, BEFORE_FOLDER, nextFolder);
+          else SessionStore.deleteCustomTabValue(entry, BEFORE_FOLDER);
+        }
+      }
+      // Перенос может объединить разные якорные корзины. Сами якоря меняют только видимый порядок,
+      // поэтому синхронизируй относительный нативный порядок обычных вкладок с желаемым рядом.
+      const normalTabs = ordered.filter(canAnchor);
+      for (let index = normalTabs.length - 2; index >= 0; index--) {
+        const tab = normalTabs[index], next = normalTabs[index + 1];
+        if (gBrowser.tabs.indexOf(tab) > gBrowser.tabs.indexOf(next)) gBrowser.moveTabBefore(tab, next);
+      }
+      const roots = ordered.filter(entry => entry.isZenFolder), rootAt = roots.indexOf(dragged);
+      const previousRoot = roots[rootAt - 1], nextRoot = roots[rootAt + 1];
+      const nativeRoots = visible.filter(entry => entry.isZenFolder), nativeAt = nativeRoots.indexOf(dragged);
+      if (nextRoot && nativeRoots[nativeAt + 1] !== nextRoot) gBrowser.moveTabBefore(dragged, nextRoot);
+      else if (!nextRoot && previousRoot && nativeRoots[nativeAt - 1] !== previousRoot) gBrowser.moveTabAfter(dragged, previousRoot);
+      schedule();
+      return;
+    }
+    if (dragSet.length > 1) { // несколько вкладок: встают подряд перед первым из остальных правее места броска
       const rest = visible.filter(e => !dragSet.includes(e)), target = rest[visible.slice(0, i).filter(e => !dragSet.includes(e)).length];
       gapPending = row.querySelector("[style*=translate]") != null;
       if (gapPending) setTimeout(() => gapPending && releaseGap(false), 500);
-      // папка живёт только среди закрепов: перед первой обычной вкладкой её ставят после последнего закрепа, а не перед обычной
-      const pinnedEnd = dragged.isZenFolder && target && !target.isZenFolder && !target.pinned;
       // плитка Split View двигается как группа Zen (moveTabBefore/After самой группы), а не вкладками по одной — они вышли бы из неё
       const unit = e => splitOf(e) ?? e;
       const moving = [...new Set(dragSet.map(unit))];
-      if (target && !pinnedEnd) moving.forEach(e => gBrowser.moveTabBefore(e, unit(target)));
+      if (target) moving.forEach(e => gBrowser.moveTabBefore(e, unit(target)));
       else {
-        let at = pinnedEnd ? rest[rest.indexOf(target) - 1] : rest.at(-1);
+        let at = rest.at(-1);
         for (const e of moving) if (at) (gBrowser.moveTabAfter(e, unit(at)), (at = e));
       }
       return;
@@ -922,6 +980,7 @@ UC_API.Windows.waitWindowLoading(window).then(() => {
     pinDropped = false;
     dragged = null;
     dragSet = [];
+    luminoctis.dragFolder = null;
   });
   // Конец drag единственной вкладки при свёрнутом окне. Не потерять вкладку ни при каком исходе:
   // - приняло другое окно (полоса: adoptTab, рейка: закреп): вкладка уехала, окно закрываем (оно осталось с Home / пустой вкладкой Zen);
@@ -954,6 +1013,7 @@ UC_API.Windows.waitWindowLoading(window).then(() => {
     away = null;
     dragged = null;
     dragSet = [];
+    luminoctis.dragFolder = null;
     track = null;
     strip.removeAttribute("lumi-dragging");
     dragGhost?.remove();
@@ -998,7 +1058,7 @@ UC_API.Windows.waitWindowLoading(window).then(() => {
   dropLine.hidden = true;
 
   // ---------- перетаскивание в списке папки ----------
-  // 1) вкладка над фишкой ~350мс — список раскрывается сам (dragOpened); ушли с фишки и списка — закрывается через 450мс.
+  // 1) вкладка над центром фишки 375 мс — список раскрывается (dragOpened); с краёв можно спокойно бросить рядом.
   // 2) над списком строки расступаются (luminoctis.gap по оси y), бросок ставит вкладку на это место родными moveTabBefore/After
   //    (они сами переносят между папкой и подпапкой); при «уменьшить анимацию» вместо сдвигов — метка места [drop-before/after].
   let hoverTimer = 0, hoverChip = null, closeTimer = 0;
@@ -1014,11 +1074,11 @@ UC_API.Windows.waitWindowLoading(window).then(() => {
     hoverChip = null;
     disarmClose();
   };
-  const hoverFolder = chip => { // chip — фишка под курсором (или null)
+  const hoverFolder = (chip, canOpen = false) => { // край удерживает открытый список, но не запускает таймер
     const shown = chip && folderPanel.chip === chip && folderPanel.state != "closed";
     if (shown) disarmClose();
     else armClose();
-    if (!chip || shown || dragged?.isZenFolder || splitOf(dragged) || folderOf(dragged) === chip.folder) {
+    if (!canOpen || !chip || shown) {
       clearTimeout(hoverTimer);
       hoverTimer = 0;
       hoverChip = null;
@@ -1033,7 +1093,7 @@ UC_API.Windows.waitWindowLoading(window).then(() => {
       if (!dragged) return;
       if (folderPanel.state == "closed") (dragOpened = true, showFolder(chip));
       else if (folderPanel.state == "open") hideFolder(); // открыт другой — следующий dragover запустит таймер заново
-    }, 350);
+    }, 375);
   };
   const panelKids = () => [...fList.children];
   const clearMarks = () => fList.querySelectorAll("[drop-before], [drop-after]").forEach(el => (el.removeAttribute("drop-before"), el.removeAttribute("drop-after")));

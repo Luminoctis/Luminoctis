@@ -117,7 +117,7 @@ UC_API.Windows.waitWindowLoading(window).then(() => {
   Services.prefs.addObserver(TAB_HIDDEN, applyTabMenu);
   window.addEventListener("unload", () => Services.prefs.removeObserver(TAB_HIDDEN, applyTabMenu));
 
-  // ---------- «Громкость вкладки»: ползунок 0–200 % в меню вкладки; звук ведёт актор LumiMedia (js/lumi-media-child.sys.mjs, GainNode) ----------
+  // ---------- «Громкость вкладки»: ползунок 0–200 %; актор LumiMedia обрабатывает DOM-медиа и detached same-origin loopback audio ----------
   // Значение — в атрибуте lumi-volume вкладки (проценты; нет атрибута = 100); после загрузки страницы применяем заново (актор живёт, пока жив документ).
   const askVol = (tab, data) => Promise.all((tab.linkedBrowser?.browsingContext?.getAllBrowsingContextsInSubtree() ?? [])
     .map(async bc => { try { return await bc.currentWindowGlobal?.getActor("LumiMedia").sendQuery("tabVolume", data); } catch { return null; } }));

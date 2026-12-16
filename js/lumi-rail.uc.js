@@ -20,6 +20,18 @@
     else if (el.getAttribute("title") != title) el.setAttribute("title", title);
     return el;
   };
+  const paintContainerDot = (button, userContextId) => {
+    const color = userContextId && ContextualIdentityService.getPublicIdentityFromId(userContextId)?.color;
+    if (color) button.setAttribute("lumi-container", color);
+    else button.removeAttribute("lumi-container");
+  };
+  const watchContainerDots = repaint => {
+    const topics = ["contextual-identity-created", "contextual-identity-updated", "contextual-identity-deleted"];
+    for (const topic of topics) Services.obs.addObserver(repaint, topic);
+    window.addEventListener("unload", () => {
+      for (const topic of topics) Services.obs.removeObserver(repaint, topic);
+    }, { once: true });
+  };
 
   // Рейка слева или справа (luminoctis.rail.side = left|right): корню ставится [lumi-rail-right], им ведётся всё зеркало в chrome.css (раздел 12в);
   // скрипты и страницы читают тот же атрибут. Скрипт идёт до первой отрисовки, меняется сразу, без перезапуска.
@@ -270,10 +282,9 @@
       try { return origRebuild.apply(this, args); } finally { home.insertBefore(icons, next?.parentNode == home ? next : null); }
     };
 
-    // Кнопка под «L»: родная Библиотека Zen (zen-library) на разделе «Пространства».
-    // Закрыта — открываем «Пространства»; открыта (с любого раздела) — закрываем (родной toggle("spaces") из другого раздела только переключил бы на Пространства).
-    const manage = labeled(h("button", "", { id: "lumi-spaces-button" }), t("Библиотека Zen: пространства"));
-    manage.addEventListener("click", () => { const L = document.querySelector("zen-library").constructor; if (L.isLibraryOpen) L.close(); else L.toggle("spaces"); });
+    // Без аргумента Zen переключает видимость библиотеки и сохраняет последний раздел.
+    const manage = labeled(h("button", "", { id: "lumi-spaces-button" }), t("Кнопка Библиотеки Zen"));
+    manage.addEventListener("click", () => lib?.constructor.toggle());
     rail.querySelector("#lumi-logo").after(manage);
     const LIB_BTN = "luminoctis.rail.library-button"; // кнопка Библиотеки в рейке (по умолчанию есть)
     const applyLib = () => { manage.hidden = !Services.prefs.getBoolPref(LIB_BTN, true); };
@@ -286,14 +297,11 @@
     const paintDots = () => {
       for (const btn of icons.querySelectorAll("toolbarbutton[zen-workspace-id]")) {
         const ws = gZenWorkspaces.getWorkspaceFromId(btn.getAttribute("zen-workspace-id"));
-        const color = ws?.containerTabId
-          ? ContextualIdentityService.getPublicIdentityFromId(ws.containerTabId)?.color
-          : null;
-        if (color) btn.setAttribute("lumi-container", color);
-        else btn.removeAttribute("lumi-container");
+        paintContainerDot(btn, ws?.containerTabId);
       }
     };
     window.addEventListener("ZenWorkspacesUIUpdate", () => setTimeout(paintDots));
+    watchContainerDots(paintDots);
     paintDots();
   }
 
@@ -338,6 +346,29 @@
     if (pinTab(tab)) return tab;
     gBrowser.removeTab(tab);
     return null;
+  }
+  // Пересоздание Essential нужно, потому что userContextId задаётся при создании browsing context.
+  // Пустой контейнер снимает назначение и возвращает закреп в стандартный контекст.
+  function assignPinContainer(pin, userContextId) {
+    if (!isPin(pin) || pin.userContextId === userContextId) return pin;
+    const oldIndex = pinTabs().indexOf(pin), url = pinStartURL(pin), title = pin.label;
+    const replacement = gBrowser.addTrustedTab(url, {
+      createLazyBrowser: true, lazyTabTitle: title, inBackground: true, skipAnimation: true,
+      skipRoute: true, userContextId,
+    });
+    if (title) gBrowser._setTabLabel(replacement, title, { isContentTitle: true, _zenChangeLabelFlag: true });
+    // Это перенос существующего Essentials, а не новый закреп: Zen должен сохранить назначение,
+    // даже если сейчас активны другое пространство/контейнер или уже достигнут лимит 12.
+    if (!gZenPinnedTabManager.addToEssentials(replacement, { replicating: true })) {
+      gBrowser.removeTab(replacement);
+      return pin;
+    }
+    movePin(replacement, oldIndex);
+    if (isKept(pin)) setKept(replacement, true);
+    if (isQuiet(pin)) setQuiet(replacement, true);
+    if (pin.selected) hidePin();
+    gBrowser.removeTab(pin);
+    return replacement;
   }
   // index — итоговое место среди закрепов (moveTabTo держит Essentials в их части списка вкладок)
   function movePin(tab, index) {
@@ -676,6 +707,7 @@
         requestAnimationFrame(render);
       }
     };
+    watchContainerDots(schedule);
     for (const type of ["TabOpen", "TabClose", "TabSelect", "TabMove", "TabAttrModified", "TabPinned", "TabUnpinned",
       "TabAddedToEssentials", "TabRemovedFromEssentials", "TabBrowserDiscarded", "lumi-pin-icons"]) {
       window.addEventListener(type, schedule);
@@ -686,9 +718,10 @@
     render();
 
     // ПКМ — меню закрепа; шорткат (Shift+ПКМ) — сразу выгрузить
-    const lUnload = t("Выгрузить"), lKeep = t("Всегда загружен"), lQuiet = t("Уведомления"), lUnpin = t("Открепить");
+    const lUnload = t("Выгрузить"), lKeep = t("Всегда загружен"), lQuiet = t("Уведомления"), lUnpin = t("Открепить"), lContainer = t("Контейнер");
     const menu = window.MozXULElement.parseXULToFragment(`
       <menupopup id="lumi-pin-menu">
+        <menu id="lumi-pin-menu-container" label="${lContainer}"><menupopup/></menu>
         <menuitem id="lumi-pin-menu-unload" label="${lUnload}"/>
         <menuitem id="lumi-pin-menu-keep" type="checkbox" label="${lKeep}"/>
         <menuitem id="lumi-pin-menu-quiet" type="checkbox" label="${lQuiet}"/>
@@ -696,6 +729,28 @@
       </menupopup>`).firstElementChild;
     document.getElementById("mainPopupSet").append(menu);
     let menuTab;
+    const containerPopup = menu.querySelector("#lumi-pin-menu-container menupopup");
+    const fillContainers = () => {
+      containerPopup.replaceChildren();
+      const identities = ContextualIdentityService.getPublicIdentities();
+      const choices = [{ userContextId: 0 }, ...identities];
+      for (const identity of choices) {
+        const label = identity.userContextId
+          ? ContextualIdentityService.getUserContextLabel(identity.userContextId)
+          : t("По умолчанию");
+        if (!label) continue;
+        const item = document.createXULElement("menuitem");
+        item.setAttribute("label", label);
+        item.setAttribute("type", "radio");
+        item.setAttribute("name", "lumi-pin-container-choice");
+        item.setAttribute("data-user-context-id", identity.userContextId);
+        if (menuTab?.userContextId === identity.userContextId) item.setAttribute("checked", "true");
+        if (identity.color) item.setAttribute("class", ` identity-color-${identity.color} identity-icon-${identity.icon}`);
+        item.addEventListener("command", () => { if (menuTab) assignPinContainer(menuTab, identity.userContextId); });
+        containerPopup.append(item);
+      }
+    };
+    menu.querySelector("#lumi-pin-menu-container").addEventListener("popupshowing", fillContainers);
     menu.querySelector("#lumi-pin-menu-unload").addEventListener("command", () => unloadPin(menuTab));
     menu.querySelector("#lumi-pin-menu-unpin").addEventListener("command", () => unpin(menuTab));
     menu.querySelector("#lumi-pin-menu-keep").addEventListener("command", () => setKept(menuTab, !isKept(menuTab)));
@@ -706,6 +761,9 @@
       if (!tab) return;
       event.preventDefault();
       menuTab = tab;
+      for (const item of containerPopup.children) {
+        item.toggleAttribute("checked", Number(item.getAttribute("data-user-context-id")) === tab.userContextId);
+      }
       menu.querySelector("#lumi-pin-menu-unload").disabled = tab.hasAttribute("pending");
       const keep = menu.querySelector("#lumi-pin-menu-keep"); // checked="false" XUL тоже рисует галочкой — снимать атрибут
       isKept(tab) ? keep.setAttribute("checked", "true") : keep.removeAttribute("checked");
@@ -808,6 +866,8 @@
     // Вкладку из полосы — на кнопку пространства: переезжает туда, пространство открывается (как «Переместить в пространство» в меню вкладки Zen)
     const wsOf = event => {
       const btn = event.target.closest?.("#zen-workspaces-button toolbarbutton[zen-workspace-id]");
+      const folder = btn && luminoctis.dragFolder;
+      if (folder && !folder.group && folder.getAttribute("zen-workspace-id") != btn.getAttribute("zen-workspace-id")) return { btn, folder };
       const tab = btn && droppable(event.dataTransfer);
       return tab && !isPin(tab) && tab.getAttribute("zen-workspace-id") != btn.getAttribute("zen-workspace-id") ? { btn, tab } : null;
     };
@@ -827,9 +887,14 @@
       if (!hit) return;
       event.preventDefault();
       const id = hit.btn.getAttribute("zen-workspace-id");
-      gZenWorkspaces.moveTabToWorkspace(hit.tab, id);
-      gZenWorkspaces.lastSelectedWorkspaceTabs[id] = hit.tab; // в пространстве выбрана именно она
-      await gZenWorkspaces.changeWorkspace(gZenWorkspaces.getWorkspaceFromId(id));
+      if (hit.folder) {
+        if (typeof gZenFolders.changeFolderToSpace == "function") gZenFolders.changeFolderToSpace(hit.folder, id);
+        else return;
+      } else {
+        gZenWorkspaces.moveTabToWorkspace(hit.tab, id);
+        gZenWorkspaces.lastSelectedWorkspaceTabs[id] = hit.tab; // в пространстве выбрана именно она
+        await gZenWorkspaces.changeWorkspace(gZenWorkspaces.getWorkspaceFromId(id));
+      }
     });
     box.addEventListener("dragend", () => {
       clearTargets();
@@ -865,6 +930,7 @@
     }
     labeled(btn, tab.label, window.lumiHover?.enabled() ?? true ? null : tab.label); // вместо подсказки — карточка (lumi-hovercard.uc.js)
     setIcon(btn.firstChild, pinIcon(tab));
+    paintContainerDot(btn, tab.userContextId);
     btn.toggleAttribute("pending", tab.hasAttribute("pending"));
     const g = tab.glanceTab;
     btn.toggleAttribute("glance", !!g);

@@ -1,4 +1,76 @@
 {
+  "1.1.4": {
+    "en": [
+      "LumiNotes: completed tasks fall into a pile until the next day, including tasks checked in the Markdown file. You can turn off the animation in LumiTime settings.",
+      "LumiTime: reorganized settings and updated statistics charts.",
+      "Tab folders can move between workspaces. Drag to a folder’s edge to reorder tabs, or pause over its center to open it. Pinned shortcuts use Zen containers and show centered container dots.",
+      "Home shortcuts can open local HTML files. Library remembers its last section, and tab volume also works with short sounds on local web apps.",
+      "Google Drive and Mozilla sync run in parallel when you quit Zen."
+    ],
+    "zh": [
+      "LumiNotes：已完成的任务会落入底部堆叠，保留到次日。在 Markdown 文件中勾选的任务也会加入。可在 LumiTime 设置中关闭动画。",
+      "LumiTime：重新整理了设置，并更新了统计图表。",
+      "标签页文件夹可以移到其他工作区。拖到文件夹边缘可调整标签页顺序，在中央稍作停留可展开文件夹。固定项使用 Zen 容器，并在底部居中显示容器圆点。",
+      "Home 快捷方式可以打开本地 HTML 文件。资料库会记住上次的分区，标签页音量也能调节本地网页应用的短音效。",
+      "退出 Zen 时，Google Drive 和 Mozilla 同步会并行运行。"
+    ],
+    "es": [
+      "LumiNotes: las tareas completadas caen en una pila hasta el día siguiente, incluidas las marcadas en el archivo Markdown. Puedes desactivar la animación en los ajustes de LumiTime.",
+      "LumiTime: ajustes reorganizados y gráficos de estadísticas actualizados.",
+      "Puedes mover carpetas de pestañas entre espacios. Arrastra al borde para reordenar pestañas o mantén el cursor en el centro para abrir la carpeta. Los accesos fijados usan los contenedores de Zen y muestran su indicador centrado.",
+      "Los accesos de Home pueden abrir archivos HTML locales. La biblioteca recuerda la última sección y el volumen de la pestaña se aplica a los sonidos breves de las aplicaciones web locales.",
+      "Al cerrar Zen, las sincronizaciones de Google Drive y Mozilla se ejecutan en paralelo."
+    ],
+    "ar": [
+      "LumiNotes: تتساقط المهام المكتملة في كومة تبقى حتى اليوم التالي، بما فيها المهام المحددة في ملف Markdown. يمكنك إيقاف الحركة في إعدادات LumiTime.",
+      "LumiTime: أُعيد تنظيم الإعدادات وتحديث المخططات الإحصائية.",
+      "يمكن نقل مجلدات الألسنة بين مساحات العمل. اسحب إلى الحافة لإعادة ترتيب الألسنة أو توقف فوق المنتصف لفتح المجلد. تستخدم الاختصارات المثبتة حاويات Zen وتعرض مؤشر الحاوية في منتصف الحافة السفلية.",
+      "يمكن لاختصارات Home فتح ملفات HTML محلية. تتذكر المكتبة آخر قسم، ويشمل ضبط صوت اللسان الأصوات القصيرة في تطبيقات الويب المحلية.",
+      "تعمل مزامنة Google Drive ومزامنة Mozilla بالتوازي عند الخروج من Zen."
+    ],
+    "pt": [
+      "LumiNotes: as tarefas concluídas caem numa pilha até o dia seguinte, inclusive as marcadas no arquivo Markdown. Você pode desativar a animação nos ajustes do LumiTime.",
+      "LumiTime: configurações reorganizadas e gráficos de estatísticas atualizados.",
+      "Pastas de abas podem ser movidas entre espaços de trabalho. Arraste até a borda para reordenar as abas ou pare no centro para abrir a pasta. Os atalhos fixados usam os contêineres do Zen e mostram o ponto do contêiner centralizado.",
+      "Os atalhos da Home podem abrir arquivos HTML locais. A biblioteca lembra a última seção, e o volume da aba controla sons curtos de aplicativos web locais.",
+      "Ao sair do Zen, as sincronizações do Google Drive e da Mozilla são executadas em paralelo."
+    ],
+    "id": [
+      "LumiNotes: tugas yang selesai jatuh ke tumpukan hingga hari berikutnya, termasuk tugas yang dicentang di berkas Markdown. Animasi bisa dimatikan di pengaturan LumiTime.",
+      "LumiTime: pengaturan ditata ulang dan grafik statistik diperbarui.",
+      "Folder tab dapat dipindah antar ruang kerja. Seret ke tepi untuk mengatur urutan tab atau tahan di tengah untuk membuka folder. Pintasan yang disematkan memakai kontainer Zen dengan titik penanda di tengah bawah.",
+      "Pintasan Home dapat membuka berkas HTML lokal. Pustaka mengingat bagian terakhir, dan volume tab juga mengatur bunyi singkat aplikasi web lokal.",
+      "Sinkronisasi Google Drive dan Mozilla berjalan bersamaan saat Zen ditutup."
+    ],
+    "fr": [
+      "LumiNotes : les tâches terminées tombent dans une pile jusqu’au lendemain, y compris celles cochées dans le fichier Markdown. L’animation peut être désactivée dans les réglages de LumiTime.",
+      "LumiTime : réglages réorganisés et graphiques de statistiques actualisés.",
+      "Les dossiers d’onglets peuvent passer d’un espace de travail à l’autre. Glissez vers un bord pour réordonner les onglets ou restez au centre pour ouvrir le dossier. Les raccourcis épinglés utilisent les conteneurs de Zen, avec un indicateur centré.",
+      "Les raccourcis de la page d’accueil ouvrent les fichiers HTML locaux. La bibliothèque mémorise la dernière section et le volume de l’onglet règle aussi les sons courts des applications web locales.",
+      "Les synchronisations Google Drive et Mozilla s’exécutent en parallèle à la fermeture de Zen."
+    ],
+    "ja": [
+      "LumiNotes：完了したタスクは翌日まで下部に積み重なります。Markdown ファイルでチェックしたタスクも対象です。アニメーションは LumiTime の設定で無効にできます。",
+      "LumiTime：設定を整理し、統計のグラフを更新しました。",
+      "タブフォルダーをワークスペース間で移動できます。端にドラッグするとタブを並べ替え、中央で少し待つとフォルダーが開きます。ピン留めしたショートカットは Zen のコンテナーを使い、下中央に点を表示します。",
+      "ホームのショートカットからローカル HTML ファイルを開けます。ライブラリーは前回のセクションを記憶し、タブの音量調整はローカル Web アプリの短い効果音にも対応します。",
+      "Zen の終了時に Google Drive と Mozilla の同期を並行して実行します。"
+    ],
+    "ru": [
+      "LumiNotes: выполненные задачи падают в стопку до следующего дня, в том числе отмеченные в файле Markdown. Анимацию можно отключить в настройках LumiTime.",
+      "LumiTime: переработаны настройки и обновлены графики статистики.",
+      "Папки вкладок можно переносить между пространствами. У края папки вкладки меняются местами, а пауза над центром раскрывает папку. Закрепы используют контейнеры Zen и показывают точки по центру снизу.",
+      "Ярлыки Home открывают локальные HTML-файлы. Библиотека помнит последний раздел, а громкость вкладки действует и на короткие звуки локальных веб-приложений.",
+      "При выходе из Zen синхронизация Google Диска и Mozilla выполняется параллельно."
+    ],
+    "de": [
+      "LumiNotes: Erledigte Aufgaben fallen bis zum nächsten Tag auf einen Stapel, auch wenn sie in der Markdown-Datei abgehakt wurden. Die Animation lässt sich in den LumiTime-Einstellungen abschalten.",
+      "LumiTime: neu geordnete Einstellungen und überarbeitete Statistikdiagramme.",
+      "Tab-Ordner lassen sich zwischen Arbeitsbereichen verschieben. Am Rand kannst du Tabs neu anordnen, ein kurzes Verweilen in der Mitte öffnet den Ordner. Angeheftete Verknüpfungen nutzen Zen-Container und zeigen einen zentrierten Punkt.",
+      "Home-Verknüpfungen öffnen lokale HTML-Dateien. Die Bibliothek merkt sich den letzten Bereich, und die Tab-Lautstärke regelt auch kurze Töne lokaler Web-Apps.",
+      "Beim Beenden von Zen laufen die Synchronisationen mit Google Drive und Mozilla parallel."
+    ]
+  },
   "1.1.3": {
     "en": [
       "LumiTime: duration and “Every N” controls hide in Stopwatch and return in Countdown.",

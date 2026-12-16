@@ -30,6 +30,7 @@ export const net = { fetch: (...a) => fetch(...a), open: null };
 const mod = rel => ChromeUtils.importESModule(pageUrl(rel));
 
 let abortConnect = null, connected = false, running = null, again = false, timer = 0, dirty = false, lastRun = 0, access = null, refresh = null, connecting = false;
+let quitAttempt = null, notesRevision = 0;
 const status = { state: "idle", error: "", email: "", last: 0 }; // state: idle | syncing | error | offline | expired
 const selfWrites = new Set();
 const notify = () => Services.obs.notifyObservers(null, TOPIC, "");
@@ -203,7 +204,7 @@ function localAdapter() {
 }
 async function doSync() {
   if (!connected) throw new Error(t("Google Диск не подключён"));
-  dirty = false;
+  dirty = false; // новые записи во время прохода снова выставят dirty
   lastRun = Date.now();
   set({ state: "syncing", error: "" });
   const store = mod("home/store.js"), { syncNotes, driveNotesAdapter } = mod("home/drive-sync.mjs"), { createDrive } = mod("home/drive-api.mjs");
@@ -226,7 +227,8 @@ async function doSync() {
 function request(auto) {
   if (!connected) return Promise.resolve(null);
   if (running) { again = true; return running; }
-  running = doSync().catch(e => {
+  // Сначала публикуем running: уведомление о старте может синхронно вызвать новый запрос.
+  running = Promise.resolve().then(doSync).catch(e => {
     if (isNet(e)) set({ state: "offline", error: t("Нет связи с Google") });
     else if (!e?.expired) set({ state: "error", error: e?.message ?? String(e) });
     if (!auto) throw e;
@@ -245,6 +247,7 @@ Services.obs.addObserver({
   observe(_s, _t, name) {
     if (selfWrites.delete(name) || !connected) return;
     dirty = true;
+    notesRevision++;
     schedule(DELAY);
   },
 }, SAVED);
@@ -260,15 +263,58 @@ const hook = win => { try { if (!isLittleWindow(win)) win.addEventListener("focu
 Services.obs.addObserver({ observe: hook }, "browser-delayed-startup-finished");
 for (const win of Services.wm.getEnumerator("navigator:browser")) hook(win);
 
-// Выход: отправить несохранённое, дождаться идущего прохода; Диск не отвечает — через tune.quitMs выходим всё равно
-export async function quitBlocker() {
-  if (!connected) return;
-  clearTimeout(timer);
-  timer = 0;
-  let k;
-  try {
-    await Promise.race([(async () => { if (running) await running.catch(() => {}); if (dirty || status.state != "idle") await request(true); })(), new Promise(r => (k = setTimeout(r, tune.quitMs)))]);
-  } catch {} finally { clearTimeout(k); }
+// Ждём идущий проход и сразу отправляем правки, появившиеся за время ожидания.
+async function flushForQuit(attempt) {
+  while (connected && !attempt.stopped) {
+    if (running) {
+      await running.catch(() => {});
+    } else {
+      if (!dirty && status.state == "idle") break;
+      clearTimeout(timer);
+      timer = 0;
+      await request(true);
+      if (status.state != "idle") break; // сбой повторит обычное расписание
+    }
+  }
+  attempt.notesRevision = notesRevision;
+}
+
+function waitForQuit(attempt) {
+  attempt.notesRevision = null;
+  attempt.promise = Promise.race([flushForQuit(attempt), attempt.deadline]).catch(() => {});
+  return attempt.promise;
+}
+
+// У попытки выхода один срок ожидания, даже если ранний проход уже завершился.
+export function prepareQuit() {
+  if (quitAttempt) return quitAttempt.promise;
+  const { promise: deadline, resolve } = Promise.withResolvers();
+  const attempt = {
+    deadline,
+    stopped: false,
+    stop() {
+      clearTimeout(timeout);
+      attempt.stopped = true;
+      resolve();
+    },
+  };
+  const timeout = setTimeout(attempt.stop, tune.quitMs);
+  quitAttempt = attempt;
+  return waitForQuit(attempt);
+}
+
+export function cancelQuit() {
+  quitAttempt?.stop();
+  quitAttempt = null;
+}
+
+export function quitBlocker() {
+  const attempt = quitAttempt;
+  // Если после подготовки записали что-то ещё, ждём только до исходного срока.
+  if (attempt && !attempt.stopped && attempt.notesRevision != null && attempt.notesRevision != notesRevision) {
+    return waitForQuit(attempt);
+  }
+  return prepareQuit();
 }
 try { ChromeUtils.importESModule("resource://gre/modules/AsyncShutdown.sys.mjs").AsyncShutdown.profileBeforeChange.addBlocker("Luminoctis: Google Drive sync", quitBlocker); } catch (e) { console.warn("Luminoctis drive:", e); }
 
